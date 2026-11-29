@@ -1435,3 +1435,95 @@ span.role-alert-action { background: rgba(255,255,255,.05) !important; color: va
   #cart-list .cart-line-controls { gap: 8px; }
   #cart-list .cart-line .price { width: auto !important; min-width: 54px; }
 }
+
+
+/* 24 · Mobile viewport refinements (reviews, booking, staff and guides) */
+@media (max-width: 600px) {
+  /* Keep the reviews heading clear of the floating language switch. */
+  #reviews-page > .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 11px 104px 11px 12px;
+  }
+  #reviews-page > .topbar > strong {
+    min-width: 0;
+    text-align: center;
+    font-size: clamp(14px, 4vw, 18px);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  #reviews-page > .topbar > span {
+    display: none;
+  }
+  #reviews-page .wrap {
+    width: 100%;
+    max-width: 100%;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  /* iOS date/select controls must stay inside the celebration form. */
+  #party-modal {
+    box-sizing: border-box;
+    padding: max(12px, env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #party-modal .box {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 520px;
+    min-width: 0;
+    margin: auto;
+    overflow-x: hidden;
+  }
+  #party-modal input,
+  #party-modal select,
+  #party-modal textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #party-modal input[type="date"] {
+    min-height: 52px;
+    color-scheme: dark;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  /* Give staff login controls breathing room on narrow phones. */
+  #login .login-box {
+    box-sizing: border-box;
+    width: calc(100% - 28px);
+    max-width: 420px;
+    margin: 16px auto;
+    padding: clamp(16px, 4.5vw, 24px);
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  #login .login-box > .btn {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  /* Long help/guide dialogs scroll inside the dialog, not behind browser chrome. */
+  .modal {
+    box-sizing: border-box;
+    padding: max(12px, env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal .box {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: auto;
+  }
+}
