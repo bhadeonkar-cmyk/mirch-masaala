@@ -219,10 +219,10 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
   s = await session({ status: 'available', place: 'success', autoActivate: false });
   st = await s.state();
   check(!st.usable && (st.disabled || st.ariaDisabled), 'unseated table without auto-activation: Place order looks inactive', JSON.stringify(st));
-  check(st.noteVisible && /waiter/i.test(st.noteText), 'unseated table without auto-activation: the reason is shown inside the cart, next to the button', JSON.stringify({ noteVisible: st.noteVisible, noteText: st.noteText }));
+  check(st.noteVisible && /scan the QR code on your table again/i.test(st.noteText), 'unseated table without auto-activation: the reason is shown inside the cart, next to the button', JSON.stringify({ noteVisible: st.noteVisible, noteText: st.noteText }));
   await s.tap(); await s.page.waitForTimeout(500);
   const waitToast = await s.toast();
-  check(/waiter/i.test(waitToast), 'unseated table without auto-activation: tapping the button gives a visible explanation', 'toast="' + waitToast + '"');
+  check(/waiter|table/i.test(waitToast), 'unseated table without auto-activation: tapping the button gives a visible explanation', 'toast="' + waitToast + '"');
   check((await s.placeCalls()).length === 0, 'unseated table without auto-activation: tapping never submits an order');
   await s.page.evaluate(() => { window.__sc.status = 'open'; });
   await s.page.waitForFunction(() => { const b = document.getElementById('place-order-button'); return !b.disabled && b.getAttribute('aria-disabled') !== 'true'; }, null, { timeout: 7500 }).catch(() => {});
@@ -348,7 +348,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
   await s.page.locator('#cart-bar').click();
   await s.page.waitForTimeout(250);
   st = await s.state();
-  check(!st.usable && st.noteVisible && /waiter/i.test(st.noteText),
+  check(!st.usable && st.noteVisible && /scan the QR code on your table again/i.test(st.noteText),
     'the cart bar opens the cart but an unseated table still blocks Place order with the waiter note', JSON.stringify(st));
   await s.tap();
   await s.page.waitForTimeout(500);

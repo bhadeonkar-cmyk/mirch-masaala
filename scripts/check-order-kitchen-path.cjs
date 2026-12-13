@@ -583,7 +583,7 @@ function installFakeSupabase(scenario) {
     blocked: document.getElementById('place-order-button').getAttribute('aria-disabled') === 'true',
     note: document.getElementById('cart-gate-note').textContent
   }));
-  check(gate.blocked && /waiter to activate this table/i.test(gate.note), 'the customer sees the activation restriction before seating', JSON.stringify(gate));
+  check(gate.blocked && /scan the QR code on your table again/i.test(gate.note), 'the customer sees the activation restriction before seating', JSON.stringify(gate));
   await s.page.evaluate(() => { window.__sc.status = 'open'; });
   await s.tap(); await s.page.waitForTimeout(800);
   check((await s.dbOrders()).length === 1, 'the first tap after activation submits without waiting for the poll cycle', JSON.stringify(await s.dbOrders()));

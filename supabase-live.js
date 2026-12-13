@@ -2705,6 +2705,11 @@
     window.MM_REFRESH_TABLE_VISITS = refreshTableVisits;
     window.MM_SET_TABLE_VISIT_STATUS = setTableVisitStatus;
     window.MM_SET_TABLE_CAPACITY = setTableCapacity;
+    window.MM_ADMIN_FREE_TREAT = async function (tableNumber) {
+      var result = await client.rpc('mm_admin_free_treat', { p_table_number: tableNumber });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    };
     window.MM_RELEASE_ABANDONED_VISIT = releaseAbandonedVisit;
     window.MM_LOAD_STAFF_NOTIFICATIONS = loadStaffNotifications;
     window.MM_RESOLVE_STAFF_NOTIFICATION = resolveStaffNotification;
