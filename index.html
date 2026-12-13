@@ -3212,7 +3212,7 @@ function setPlaceOrderBlocked(blocked, reason) {
   var note = document.getElementById('cart-gate-note');
   if (!btn) return;
   if (blocked) {
-    var why = reason || window.mmI18n('This table is not active yet. Please ask the waiter to activate it.', 'हे टेबल अजून सक्रिय नाही. कृपया वेटरला सक्रिय करण्यास सांगा.');
+    var why = reason || window.mmI18n('Please scan the QR code on your table again to start ordering.', 'ऑर्डर सुरू करण्यासाठी कृपया टेबलवरील QR कोड पुन्हा स्कॅन करा.');
     // aria-disabled, not the disabled attribute: the button looks inactive, but a tap still gets an
     // answer. It cannot submit while blocked: placeCustomerOrder re-checks the table with the server first.
     btn.setAttribute('aria-disabled', 'true');
@@ -3273,9 +3273,9 @@ async function refreshCustomerTableGate(force) {
     } else if (st === 'AVAILABLE') {
       gate.hidden = false;
       gate.setAttribute('data-state', 'waiting');
-      if (title) title.textContent = window.mmI18n('Please wait for the waiter to activate this table.', 'कृपया वेटरने हे टेबल सक्रिय करेपर्यंत थांबा.');
+      if (title) title.textContent = window.mmI18n('Scan your table QR again to order.', 'ऑर्डरसाठी टेबल QR पुन्हा स्कॅन करा.');
       if (copy) copy.textContent = window.mmI18n('Table ' + table + ' is identified. Ordering unlocks after the waiter seats you.', 'टेबल ' + table + ' ओळखले आहे. वेटर बसवल्यानंतर ऑर्डर उघडेल.');
-      setPlaceOrderBlocked(true, window.mmI18n('Please wait for the waiter to activate this table. Ordering unlocks as soon as you are seated.', 'कृपया वेटरने हे टेबल सक्रिय करेपर्यंत थांबा. तुम्हाला बसवल्यावर ऑर्डर लगेच उघडेल.'));
+      setPlaceOrderBlocked(true, window.mmI18n('Please scan the QR code on your table again to start ordering.', 'ऑर्डर सुरू करण्यासाठी कृपया टेबलवरील QR कोड पुन्हा स्कॅन करा.'));
     } else if (st === 'LOCKED') {
       var qrMessage = status.message || window.mmI18n('This table QR code is not valid. Scan the QR code on your table again.', 'हे टेबल QR वैध नाही. टेबलावरील QR पुन्हा स्कॅन करा.');
       gate.hidden = false;
@@ -3871,7 +3871,7 @@ function makeTicketId(tableNo, date) {
 function placeOrder() {
   if (window.MM_SUPABASE_REQUIRED && !window.MM_SUPABASE_ENABLED) { toast(window.mmI18n('Online ordering is connecting. Please wait a moment and try again.','ऑनलाइन ऑर्डर जोडली जात आहे. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.')); return; }
   if (!window.role && mmCustomerGateState && String(mmCustomerGateState.status || '').toUpperCase() === 'AVAILABLE' && mmCustomerGateState.can_order === false) {
-    toast(window.mmI18n('This table is not active yet. Please ask the waiter to activate it.', 'हे टेबल अजून सक्रिय नाही. कृपया वेटरला सक्रिय करण्यास सांगा.'));
+    toast(window.mmI18n('Please scan the QR code on your table again to start ordering.', 'ऑर्डर सुरू करण्यासाठी कृपया टेबलवरील QR कोड पुन्हा स्कॅन करा.'));
     refreshCustomerTableGate(true);
     return;
   }
@@ -5483,6 +5483,27 @@ async function finishTableVisit() {
   }
 }
 
+function ownerFreeTableCard() {
+  var options = '';
+  for (var i = 1; i <= 20; i++) { var n = String(i).padStart(2, '0'); options += '<option value="' + n + '">Table ' + n + '</option>'; }
+  return '<section class="qr-main-guide"><b>Free a table</b><p class="muted" style="font-size:12px">Paid tables free themselves. Use this for a free treat or guests who left.</p>' +
+    '<select id="owner-free-table">' + options + '</select><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+    '<button type="button" class="btn btn-main btn-sm" style="width:auto" onclick="ownerFreeTable(true)">Free treat</button>' +
+    '<button type="button" class="btn btn-soft btn-sm" style="width:auto" onclick="ownerFreeTable(false)">Guests left</button></div></section>';
+}
+async function ownerFreeTable(treat) {
+  var num = document.getElementById('owner-free-table').value;
+  if (!confirm(treat ? 'Give Table ' + num + ' its unpaid food free and make the table available?'
+    : 'Make Table ' + num + ' available? Any unpaid bill stays recorded.')) return;
+  try {
+    if (treat) await window.MM_ADMIN_FREE_TREAT(num);
+    else await window.MM_RELEASE_ABANDONED_VISIT(num, 'Released by owner');
+    toast('Table ' + num + ' is available.');
+  } catch (e) {
+    toast(e && e.message ? e.message : 'Could not free this table.');
+  }
+}
+
 async function releaseAbandonedTableVisit() {
   if (!wTable) return;
   var num = String(wTable).padStart(2, '0');
@@ -6230,16 +6251,16 @@ function drawQR() {
   document.getElementById('a-qr').innerHTML =
     '<section class="qr-main-guide" aria-labelledby="qr-main-title">' +
       '<div class="qr-main-head"><span class="qr-main-chef" aria-hidden="true"><span>👨‍🍳</span></span><div class="qr-main-copy"><span class="qr-main-eyebrow">MAIN WORKFLOW</span><h2 id="qr-main-title">Table QR</h2><p>Print once. Place one QR on each table.</p></div><span class="qr-live-chip"><i></i> LIVE</span></div>' +
-      '<div class="qr-flow-rail" aria-label="Print, place the QR, waiter opens the visit, guest scans, kitchen receives the order">' +
+      '<div class="qr-flow-rail" aria-label="Print, place the QR, guest scans, kitchen receives the order">' +
         '<span class="qr-flow-node"><b>🖨️</b><small>Print</small></span><i>→</i>' +
         '<span class="qr-flow-node"><b>📍</b><small>Place</small></span><i>→</i>' +
-        '<span class="qr-flow-node"><b>🧑‍🍳</b><small>Open visit</small></span><i>→</i>' +
         '<span class="qr-flow-node"><b>📱</b><small>Scan</small></span><i>→</i>' +
         '<span class="qr-flow-node qr-flow-kitchen"><b>🍳</b><small>Kitchen</small></span>' +
       '</div>' +
       '<button type="button" class="btn btn-main qr-print-primary" onclick="downloadAllQRCodes()">🖨️ Print all table QRs <span aria-hidden="true">↗</span></button>' +
-      '<p class="qr-main-note"><span aria-hidden="true">↳</span> During service: waiter starts the visit first; then the guest scans and orders.</p>' +
+      '<p class="qr-main-note"><span aria-hidden="true">↳</span> During service: guests scan and order. The table frees itself after payment.</p>' +
     '</section>' +
+    ownerFreeTableCard() +
     '<section class="qr-table-picker"><div class="qr-table-picker-heading"><div><h3>One table only?</h3><p>Choose a table to view, share or download its QR.</p></div><span class="qr-table-count">' + tableRows.length + ' tables</span></div><div class="qr-table-grid">' +
     (tableRows.length
       ? tableRows.map(function(t) {
