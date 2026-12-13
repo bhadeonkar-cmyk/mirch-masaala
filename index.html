@@ -3135,10 +3135,12 @@ function reportQrEntryFailure(message, fromScanner) {
 function qrEntrySwitchMessage(tableNumber) {
   return MM_QR_ENTRY_SWITCH_MESSAGE.replace('{table}', String(tableNumber || ''));
 }
+// Simple table QR: the link only names the table. Ordering is still gated by the
+// server, which needs a waiter-opened visit. Secure per-table codes are not
+// installed, so any ?qr= value is ignored and never sent to the database.
 function enterCustomerTableFromQr(tableNumber, token, fromScanner) {
   var tableNo = String(tableNumber || '').padStart(2, '0');
-  var credential = String(token || '').trim().toLowerCase();
-  if (!/^[0-9]{2}$/.test(tableNo) || !isQrEntryCredential(credential)) {
+  if (!/^[0-9]{2}$/.test(tableNo)) {
     reportQrEntryFailure(MM_QR_ENTRY_MESSAGE, fromScanner);
     return false;
   }
@@ -3151,10 +3153,6 @@ function enterCustomerTableFromQr(tableNumber, token, fromScanner) {
     reportQrEntryFailure(MM_QR_ENTRY_MESSAGE, fromScanner);
     return false;
   }
-  if (!mmRememberQrToken(tableNo, credential)) {
-    reportQrEntryFailure(MM_QR_ENTRY_MESSAGE, fromScanner);
-    return false;
-  }
   hideQrEntryError();
   startTable(tableNo, { activate: true });
   return true;
@@ -3163,7 +3161,6 @@ function resumeCustomerTableFromQrSession(tableNumber) {
   var tableNo = String(tableNumber || '').padStart(2, '0');
   if (!/^[0-9]{2}$/.test(tableNo)) return false;
   if (customerQrEntryLockTable() !== tableNo) return false;
-  if (!isQrEntryCredential(mmQrTokenForTable(tableNo))) return false;
   hideQrEntryError();
   startTable(tableNo, { activate: true });
   return true;
@@ -3173,18 +3170,7 @@ function handleCustomerQrEntryFromLocation() {
   if (!params.get('table')) return;
   var tableNo = parseTable(window.location.search);
   if (!tableNo) { showQrEntryError(MM_QR_ENTRY_MESSAGE); return; }
-  var token = params.get('qr') || '';
-  if (isQrEntryCredential(token)) {
-    enterCustomerTableFromQr(tableNo, token, false);
-    return;
-  }
-  var locked = customerQrEntryLockTable();
-  if (locked && locked !== tableNo) {
-    showQrEntryError(qrEntrySwitchMessage(locked));
-    return;
-  }
-  if (resumeCustomerTableFromQrSession(tableNo)) return;
-  showQrEntryError(MM_QR_ENTRY_MESSAGE);
+  enterCustomerTableFromQr(tableNo, '', false);
 }
 
 // opts.activate is set only on a QR entry (scan or QR link).
@@ -6266,23 +6252,7 @@ function drawQR() {
     '</div></section>' +
     '<details class="qr-advanced"><summary>More settings · seating capacity</summary><div class="seating-capacity-settings"><b>Seats per table</b><p class="muted" style="font-size:11px;margin-top:3px">Set 1–30 seats if your tables have different capacities.</p><div class="seating-capacity-controls">' +
     '<select id="capacity-table-select" aria-label="Choose table for seating capacity" onchange="loadSelectedTableCapacity()">' + tableRows.map(function(t){return '<option value="' + t.number + '">Table ' + t.number + '</option>';}).join('') + '</select>' +
-    '<input id="capacity-seats-input" type="number" min="1" max="30" step="1" value="4" inputmode="numeric" aria-label="Number of seats at table"><button type="button" class="btn btn-main" id="capacity-save-button" onclick="saveTableCapacity()">Save capacity</button></div><p class="muted" id="capacity-save-status" style="font-size:11px;margin-top:7px" aria-live="polite"></p></div></details>' +
-    '<section class="qr-main-guide" aria-labelledby="secure-qr-title" style="margin-top:16px">' +
-      '<div class="qr-main-head"><div class="qr-main-copy"><span class="qr-main-eyebrow">SECURITY</span><h2 id="secure-qr-title">Secure table QR codes</h2><p>Each sticker carries a private per-table code. Print and place every sticker, confirm, then switch protection on. Guests keep using the same QR flow.</p></div></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">' +
-        '<button type="button" class="btn btn-main" onclick="generateSecureTableQRs(false)">Generate missing secure QRs</button>' +
-        '<button type="button" class="btn btn-soft" onclick="downloadAllQRCodes()">Print all table QRs</button>' +
-        '<button type="button" class="btn btn-ok" onclick="confirmSecureTableQRs()">I printed and placed every sticker</button>' +
-        '<button type="button" class="btn btn-ok" onclick="setSecureQREnforcement(true)">Enable QR protection</button>' +
-        '<button type="button" class="btn btn-soft" onclick="setSecureQREnforcement(false)">Disable protection</button>' +
-        '<button type="button" class="btn btn-bad" onclick="generateSecureTableQRs(true)">Rotate all codes</button>' +
-      '</div>' +
-      '<p class="muted" id="secure-qr-status" style="font-size:11px;margin:0" aria-live="polite">Checking secure QR status…</p>' +
-      '<p id="secure-qr-notice" role="alert" style="display:' + (mmSecureQrNotice ? 'block' : 'none') + ';font-size:12px;font-weight:700;color:var(--gold2);margin:8px 0 0;white-space:pre-line">' + esc(mmSecureQrNotice) + '</p>' +
-      '<div id="secure-qr-table-status" style="margin-top:10px"></div>' +
-      '<p class="muted" style="font-size:11px;margin:8px 0 0">The server keeps only a hash of each code and shows the original once. A table can be printed only from the device that received its code. Rotating invalidates that table\'s old sticker immediately.</p>' +
-    '</section>';
-  if (role === 'admin') setTimeout(refreshSecureQrStatus, 0);
+    '<input id="capacity-seats-input" type="number" min="1" max="30" step="1" value="4" inputmode="numeric" aria-label="Number of seats at table"><button type="button" class="btn btn-main" id="capacity-save-button" onclick="saveTableCapacity()">Save capacity</button></div><p class="muted" id="capacity-save-status" style="font-size:11px;margin-top:7px" aria-live="polite"></p></div></details>';
 }
 var mmSecureQrNotice = '';
 function mmSetSecureQrNotice(text) {
@@ -6519,39 +6489,23 @@ function mmQrStorageWritable() {
 }
 window.MM_QR_TOKEN_FOR_TABLE = mmQrTokenForTable;
 window.MM_REMEMBER_QR_TOKEN = mmRememberQrToken;
-// The one place a secure table URL is built. It returns '' (never an insecure
-// URL) unless this device holds a valid 64-hex token for the table and the
-// finished URL parses back to exactly this table and this token.
-function mmSecureTableURL(t) {
+// The one place a table URL is built.
+function tableURL(t) {
   var number = String(t == null ? '' : t).trim().padStart(2, '0');
   if (!/^[0-9]{2}$/.test(number)) return '';
-  var token = mmQrTokenForTable(number);
-  if (!MM_QR_TOKEN_RE.test(token)) return '';
-  var base;
   try {
-    base = typeof window.MM_TABLE_URL === 'function'
+    return String(typeof window.MM_TABLE_URL === 'function'
       ? window.MM_TABLE_URL(number)
-      : location.origin + location.pathname + '?table=' + encodeURIComponent(number);
+      : location.origin + location.pathname + '?table=' + encodeURIComponent(number));
   } catch (e) { return ''; }
-  base = String(base || '');
-  if (!base) return '';
-  var url = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'qr=' + encodeURIComponent(token);
-  try {
-    var parsed = new URL(url);
-    var tables = parsed.searchParams.getAll('table'), tokens = parsed.searchParams.getAll('qr');
-    if (tables.length !== 1 || tables[0] !== number || tokens.length !== 1 || tokens[0] !== token) return '';
-  } catch (e) { return ''; }
-  return url;
 }
-// Kept for existing callers; now never returns a URL without its credential.
-function tableURL(t) { return mmSecureTableURL(t); }
 // Every active table must have a secure URL before a printable sheet is made.
 function mmQrPrintReadiness() {
   var tables = (Array.isArray(MENU.tables) ? MENU.tables : []).filter(function(t) { return t && t.is_active !== false; });
   var items = [], missing = [];
   tables.forEach(function(t) {
     var number = String(t.number);
-    var url = mmSecureTableURL(number);
+    var url = tableURL(number);
     if (url) items.push({ number: number, url: url });
     else missing.push(number);
   });
@@ -6579,7 +6533,7 @@ function localTableQRDataURL(t) {
 }
 function makeTableQRImage(t,size) {
   var url=tableURL(t);
-  if(!url)return Promise.reject(new Error('No secure QR is available for Table '+String(t).padStart(2,'0')+'.'));
+  if(!url)return Promise.reject(new Error('No QR is available for Table '+String(t).padStart(2,'0')+'.'));
   var local=localTableQRDataURL(t);
   return local?Promise.resolve(local):makeQRImage(url,size||240);
 }
@@ -6590,14 +6544,14 @@ function retryCurrentQR(){if(currentQRCodeTable)showQR(currentQRCodeTable);}
 // longer exactly the secure URL this device would build for that table.
 function mmCurrentQrUrl() {
   if (!currentQRCodeTable || !currentQRCodeURL) return '';
-  var fresh = mmSecureTableURL(currentQRCodeTable);
+  var fresh = tableURL(currentQRCodeTable);
   return fresh && fresh === currentQRCodeURL ? fresh : '';
 }
 function showQR(t) {
   currentQRCodeTable=String(t).padStart(2,'0');
   currentQRCodeURL='';
   document.getElementById('qr-lab').textContent=currentQRCodeTable;
-  var url=mmSecureTableURL(currentQRCodeTable),box=document.getElementById('qr-code');
+  var url=tableURL(currentQRCodeTable),box=document.getElementById('qr-code');
   var linkInput=document.getElementById('qr-table-url');if(linkInput)linkInput.value=url;
   var button=document.getElementById('qr-download-btn'),openLink=document.getElementById('qr-open-link');
   if(openLink){openLink.style.display='none';openLink.href='#';}
@@ -6605,9 +6559,9 @@ function showQR(t) {
   if(!url){
     box.innerHTML='';
     var unavailable=document.createElement('p');unavailable.className='muted';unavailable.style.padding='22px 8px';unavailable.setAttribute('role','alert');
-    unavailable.textContent='No secure QR is available for Table '+currentQRCodeTable+' on this device. Use “Generate missing secure QRs”, or rotate this table, then try again.';
+    unavailable.textContent='No table link could be made for Table '+currentQRCodeTable+'. Refresh and try again.';
     box.appendChild(unavailable);
-    if(button){button.disabled=true;button.textContent='No secure QR';}
+    if(button){button.disabled=true;button.textContent='QR unavailable';}
     return;
   }
   currentQRCodeURL=url;
@@ -6667,7 +6621,7 @@ function dlQR() {
     toast('QR is still loading. Please wait a moment.');return;
   }
   var url=mmCurrentQrUrl();
-  if(!url||img.dataset.qrUrl!==url){toast('This QR does not match the secure code for the table. Close it and open the table again.');return;}
+  if(!url||img.dataset.qrUrl!==url){toast('This QR does not match the table. Close it and open the table again.');return;}
   var n=(document.getElementById('qr-lab').textContent||'table').replace(/[^0-9]/g,'');
   downloadQRImage(img.src,'mirch-masaala-table-'+n+'-qr.png');
 }
@@ -6677,8 +6631,8 @@ function downloadAllQRCodes() {
   var readiness=mmQrPrintReadiness();
   if(!readiness.total){toast('No tables are set up, so there is nothing to print.');return;}
   if(readiness.missing.length){
-    var blocked='Cannot print the QR sheet: no secure QR is available on this device for Table '+readiness.missing.join(', ')+'. Generate missing secure QRs, or rotate those tables, then print again.';
-    mmSetSecureQrNotice(blocked);toast(blocked);return;
+    var blocked='Cannot print the QR sheet: no table link for Table '+readiness.missing.join(', ')+'. Refresh and try again.';
+    toast(blocked);return;
   }
   var win=window.open('','_blank');
   if(!win){toast('Pop-up blocked. Allow pop-ups for this site to make the printable QR sheet.');return;}
@@ -6717,7 +6671,7 @@ function downloadAllQRCodes() {
     });
   }).catch(function(err){
     console.warn(err&&err.message);
-    if(!win.closed)win.document.getElementById('qr-sheet-status').textContent='Could not create the secure QR sheet. Check the internet and retry.';
+    if(!win.closed)win.document.getElementById('qr-sheet-status').textContent='Could not create the QR sheet. Check the internet and retry.';
     toast('Could not generate QR sheet');
   });
 }

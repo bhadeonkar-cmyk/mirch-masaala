@@ -116,7 +116,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
     await page.addInitScript(installFakeSupabase, scenario);
     // The once-per-session chef's-special popup is covered by its own test below; silence it elsewhere.
     if (!opts.allowSpecial) await page.addInitScript(() => { ['05', '99', 'abc'].forEach((n) => sessionStorage.setItem('mm_sp_' + n, '1')); });
-    await page.goto(indexUrl + (opts.query === undefined ? '?table=05&qr=' + TEST_QR_TOKEN : opts.query), { waitUntil: 'domcontentloaded' });
+    await page.goto(indexUrl + (opts.query === undefined ? '?table=05' : opts.query), { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(4300); // startTable fires 2.9s after a QR scan, then the table check runs
     if (!opts.noCart) {
       await page.evaluate(() => {
@@ -242,8 +242,6 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
   // 8. QR-only entry: a table is never opened without a valid QR credential.
   for (const [query, label] of [
-    ['?table=05', 'table link without a QR credential'],
-    ['?table=05&qr=deadbeef', 'table link with a malformed QR credential'],
     ['?table=99&qr=' + TEST_QR_TOKEN, 'QR link for a table that does not exist']
   ]) {
     s = await session({ status: 'open', place: 'success' }, { query, noCart: true });
