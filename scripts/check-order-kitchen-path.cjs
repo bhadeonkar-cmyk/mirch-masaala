@@ -269,7 +269,7 @@ function installFakeSupabase(scenario) {
     await page.addInitScript({ path: path.join(__dirname, 'test-env-override.js') });
     await page.addInitScript(installFakeSupabase, scenario);
     await page.addInitScript(() => { ['05', '06', '99'].forEach((n) => sessionStorage.setItem('mm_sp_' + n, '1')); });
-    await page.goto(indexUrl + (opts.query === undefined ? '?table=05&qr=' + TEST_QR_TOKEN : opts.query), { waitUntil: 'domcontentloaded' });
+    await page.goto(indexUrl + (opts.query === undefined ? '?table=05' : opts.query), { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(4300);
     if (!opts.noCart) {
       await page.evaluate(() => {
@@ -608,7 +608,7 @@ function installFakeSupabase(scenario) {
 
   // 14. Scanning table 06 activates only table 06; table 05 stays unseated.
   const VISIT06 = '11111111-1111-4111-8111-111111111106';
-  s = await session({ status: 'available', place: 'success' }, { query: '?table=06&qr=' + TEST_QR_TOKEN });
+  s = await session({ status: 'available', place: 'success' }, { query: '?table=06' });
   await s.page.waitForTimeout(600);
   gate = await s.page.evaluate(() => ({
     blocked: document.getElementById('place-order-button').getAttribute('aria-disabled') === 'true',

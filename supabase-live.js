@@ -42,8 +42,7 @@
   }
 
   function addQrCredential(args, tableNumber) {
-    var token = qrCredentialFor(tableNumber);
-    if (token) args.p_qr_credential = token;
+    // Secure per-table codes are not installed; sending one would fail the request.
     return args;
   }
 
