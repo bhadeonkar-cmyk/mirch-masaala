@@ -1470,6 +1470,7 @@
     }
     clearAttempt('order', attemptSignature);
     /* Kitchen receives an in-app NEW_ORDER alert from the database insert trigger. No owner order push is dispatched. */
+    dispatchStaffPushForGuestRequest(created);
     if (!actorRole) {
       try {
         localStorage.setItem('mm_customer_active_visit_id', String(created.visitId));

@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
     .select("id, target_role, notification_type, table_number, ticket_id, item_name, message, target_staff_code, push_dispatch_token")
     .eq("restaurant_id", RESTAURANT_ID)
     .in("id", ids)
-    .in("notification_type", ["WAITER_CALL", "BILL_REQUEST", "PARTY_BOOKING", "PAYMENT_CHECK", "CASH_AT_COUNTER", "GUEST_LEFT_UNPAID", "ORDER_APPROVAL"])
+    .in("notification_type", ["WAITER_CALL", "BILL_REQUEST", "PARTY_BOOKING", "PAYMENT_CHECK", "CASH_AT_COUNTER", "GUEST_LEFT_UNPAID", "ORDER_APPROVAL", "NEW_ORDER"])
     .is("push_sent_at", null)
     .is("resolved_at", null)
     .gt("created_at", recentCutoff);
