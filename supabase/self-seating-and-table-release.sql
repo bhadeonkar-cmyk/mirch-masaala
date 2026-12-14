@@ -84,6 +84,8 @@ BEGIN
     SELECT o.ticket_id FROM public.orders o
     WHERE o.table_visit_id = v_visit.id AND upper(o.status) NOT IN ('PAID', 'CANCELLED')
       AND NOT o.is_complimentary AND NOT o.is_test_order AND o.archived_at IS NULL
+      -- Orders that already have money recorded stay as paid sales.
+      AND NOT EXISTS (SELECT 1 FROM public.order_payments p WHERE p.order_id = o.id)
   LOOP
     PERFORM public.mm_admin_set_complimentary(v_order.ticket_id, true, 'Free treat by owner');
     v_count := v_count + 1;
