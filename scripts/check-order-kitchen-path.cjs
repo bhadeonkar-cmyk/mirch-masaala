@@ -525,7 +525,7 @@ function installFakeSupabase(scenario) {
   await s.page.evaluate(() => pickW('05'));
   await s.page.waitForTimeout(400);
   const preControl = await s.page.evaluate(() => document.getElementById('w-visit-control').textContent);
-  check(/Seat Customer/.test(preControl), 'an unseated table offers the waiter the Seat Customer action', preControl.slice(0, 80));
+  check(/Table is free/.test(preControl) && !/Seat Customer/.test(preControl), 'a free table needs no Seat Customer step', preControl.slice(0, 80));
   await s.page.evaluate(() => window.startTableVisit());
   await s.page.waitForTimeout(700);
   const activated = await s.page.evaluate(() => window.MM_TABLE_VISITS && window.MM_TABLE_VISITS['05']);
