@@ -3273,8 +3273,8 @@ async function refreshCustomerTableGate(force) {
     } else if (st === 'AVAILABLE') {
       gate.hidden = false;
       gate.setAttribute('data-state', 'waiting');
-      if (title) title.textContent = window.mmI18n('Scan your table QR again to order.', 'ऑर्डरसाठी टेबल QR पुन्हा स्कॅन करा.');
-      if (copy) copy.textContent = window.mmI18n('Table ' + table + ' is identified. Ordering unlocks after the waiter seats you.', 'टेबल ' + table + ' ओळखले आहे. वेटर बसवल्यानंतर ऑर्डर उघडेल.');
+      if (title) title.textContent = window.mmI18n('Getting your table ready…', 'तुमचे टेबल तयार होत आहे…');
+      if (copy) copy.textContent = window.mmI18n('Table ' + table + ' is opening. Please wait a moment.', 'टेबल ' + table + ' सुरू होत आहे. कृपया थोडा वेळ थांबा.');
       setPlaceOrderBlocked(true, window.mmI18n('Please scan the QR code on your table again to start ordering.', 'ऑर्डर सुरू करण्यासाठी कृपया टेबलवरील QR कोड पुन्हा स्कॅन करा.'));
     } else if (st === 'LOCKED') {
       var qrMessage = status.message || window.mmI18n('This table QR code is not valid. Scan the QR code on your table again.', 'हे टेबल QR वैध नाही. टेबलावरील QR पुन्हा स्कॅन करा.');
@@ -5348,7 +5348,7 @@ function renderWaiterVisitControl() {
   var deviceWaiterName = waiterNameForCode(deviceWaiterId);
   var waiterIdentityLabel = deviceWaiterName ? esc(deviceWaiterName) + ' (' + esc(deviceWaiterId) + ')' : 'not selected';
   if (!isOpen) {
-    host.innerHTML = '<div class="waiter-visit-row"><div><b>Ready for next guest</b><small>Start only after guests are seated. Waiter on this device: <b>' + waiterIdentityLabel + '</b>.</small></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn btn-soft btn-sm" onclick="changeWaiterStaffCode()" style="width:auto">' + (deviceWaiterId ? 'Change name' : 'Choose name') + '</button><button type="button" class="btn btn-main btn-sm" onclick="startTableVisit()" style="width:auto">Seat Customer</button></div></div>';
+    host.innerHTML = '<div class="waiter-visit-row"><div><b>' + window.mmI18n('Table is free','टेबल मोकळे आहे') + '</b><small>' + window.mmI18n('It opens by itself when a guest scans or you add an order.','ग्राहकाने स्कॅन केल्यावर किंवा तुम्ही ऑर्डर टाकल्यावर आपोआप सुरू होईल.') + '</small></div></div>';
     return;
   }
   var hasActiveTickets = (orders || []).some(function (o) {
@@ -6761,6 +6761,31 @@ async function refreshAdminAccountsSummary() {
     renderAdminAccountsSummary(null,version);
   }
 }
+async function sendDailyReportWhatsApp() {
+  if (window.role !== 'admin') { toast('Owner/Admin access required'); return; }
+  var digits = String(SETTINGS.whatsappNumber || '').replace(/\D/g, '');
+  if (!digits) { toast('First enter your WhatsApp number in Settings → WhatsApp.'); return; }
+  var picker = document.getElementById('accounts-day-filter');
+  var day = picker && /^\d{4}-\d{2}-\d{2}$/.test(picker.value) ? picker.value : localDateKey(new Date());
+  try {
+    var r = await window.MM_LOAD_ADMIN_ACCOUNTS_SUMMARY(day);
+    var n = function (v) { return Number(v) || 0; };
+    var lines = [
+      '*' + (SETTINGS.restaurantName || 'Mirch Masaala') + ' — Daily report*',
+      'Date: ' + day,
+      '',
+      'Orders: ' + n(r.order_count),
+      'Paid orders: ' + n(r.paid_count) + ' — ₹' + n(r.paid_sales).toFixed(2),
+      'Not paid yet: ' + n(r.pending_count) + ' — ₹' + n(r.pending_value).toFixed(2),
+      'Cancelled: ' + n(r.cancelled_count) + ' — ₹' + n(r.cancelled_value).toFixed(2),
+      'Free meals: ' + n(r.complimentary_count) + ' — ₹' + n(r.complimentary_value).toFixed(2)
+    ];
+    window.open('https://wa.me/' + digits + '?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+  } catch (e) {
+    toast('Could not prepare the report. Check your internet and try again.');
+  }
+}
+window.sendDailyReportWhatsApp = sendDailyReportWhatsApp;
 function drawStats() {
   if (role !== 'admin') {
     document.getElementById('a-stats').innerHTML = '<div class="setup"><b>Owner access required</b><p>Sign in as Owner/Admin to view accounts and clean table test data.</p></div>';
@@ -6784,6 +6809,7 @@ function drawStats() {
     return '<option value="' + tableNo + '">Table ' + tableNo + '</option>';
   }).join('');
   document.getElementById('a-stats').innerHTML =
+    '<div class="setup" style="margin-bottom:12px"><h3>📲 Daily closing report</h3><p class="muted" style="font-size:13px">At closing time, tap the button. WhatsApp opens with today\'s sales ready to send to <b class="gold">+' + esc(String(SETTINGS.whatsappNumber || '').replace(/[^0-9]/g, '') || 'not set') + '</b>. Wrong number? Change it in Settings → WhatsApp.</p><button type="button" class="btn btn-main" onclick="sendDailyReportWhatsApp()">Send today\'s report on WhatsApp</button></div>' +
     '<div class="setup" style="margin-bottom:12px"><label for="accounts-day-filter" class="muted">Accounts date</label>' +
     '<input type="date" id="accounts-day-filter" value="' + esc(selectedDay) + '" max="' + esc(today) + '" onchange="refreshAdminAccountsSummary()" aria-label="Choose the day for official accounts" style="width:100%;padding:11px;border-radius:10px;margin:6px 0;background:#211815;color:#fff;border:1px solid var(--line)">' +
     '<p class="muted" style="font-size:11px">Order totals use the order date. Money received uses the date staff recorded the payment. Complimentary meals and test orders are excluded from received revenue.</p></div>' +
@@ -7678,7 +7704,7 @@ function drawSettings() {
     '<div class="settings-row"><label>Payment note</label><input id="set-paynote" value="' + esc(s.payNote || '') + '"></div>' +
     '<h3 class="set-group "><span>Notifications</span><small>Customer messages and staff alerts</small></h3>' +
     '<div class="setup"><h3>💬 WhatsApp customer updates</h3><p>Temporary owner/restaurant contact: +91 9657076450. Change it below any time. Automated broadcasts require WhatsApp Business Platform credentials and approved message templates configured securely in Supabase.</p></div>' +
-    '<div class="settings-row"><label>Owner / restaurant WhatsApp contact (country code, digits only)</label><input id="set-wa" placeholder="919657076450" value="' + esc(s.whatsappNumber || '') + '"></div>' +
+    '<div class="settings-row"><label>Owner WhatsApp number — daily report goes here (with country code, e.g. 919876543210)</label><input id="set-wa" placeholder="919657076450" value="' + esc(s.whatsappNumber || '') + '"></div>' +
     '<div class="settings-row"><label>WhatsApp display name</label><input id="set-waname" value="' + esc(s.whatsappName || '') + '"></div>' +
     '<div class="settings-row"><label>One-time receipt message</label><input id="set-receipt" value="' + esc(s.receiptMessage || '') + '"></div>' +
     '<div class="settings-row"><label>Default order/service update message</label><textarea id="set-wa-order-message" rows="3" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:#fff">' + esc(s.whatsappOrderMessage || defaultSettings().whatsappOrderMessage) + '</textarea></div>' +
