@@ -4123,8 +4123,13 @@ async function markPaidMethod(method) {
         toast('Payment saved. Remaining balance: ₹' + remaining.toFixed(2));
         return;
       }
-      if (typeof window.mmSimpleToast === 'function') window.mmSimpleToast(window.mmI18n('✓ Payment confirmed · Table available', '✓ पेमेंट पुष्ट · टेबल उपलब्ध')); else toast(window.mmI18n('Payment confirmed · Table available', 'पेमेंट पुष्ट · टेबल उपलब्ध'));
-      if (typeof window.mmOnTableFreed === 'function') window.mmOnTableFreed(visitResult.table || payContext.table, 'payment');
+      // Food still being made keeps the table open until it is served.
+      if (String(visitResult && visitResult.visit_status || '').toUpperCase() === 'OPEN') {
+        toast(window.mmI18n('Payment saved · Table will free after food is served', 'पेमेंट जतन झाले · जेवण वाढल्यावर टेबल मोकळे होईल'));
+      } else {
+        if (typeof window.mmSimpleToast === 'function') window.mmSimpleToast(window.mmI18n('✓ Payment confirmed · Table available', '✓ पेमेंट पुष्ट · टेबल उपलब्ध')); else toast(window.mmI18n('Payment confirmed · Table available', 'पेमेंट पुष्ट · टेबल उपलब्ध'));
+        if (typeof window.mmOnTableFreed === 'function') window.mmOnTableFreed(visitResult.table || payContext.table, 'payment');
+      }
       closePayQR();
       payContext.visitId = null;
       payContext.customerSessionId = null;
