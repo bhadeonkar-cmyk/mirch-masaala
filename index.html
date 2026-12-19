@@ -1508,6 +1508,8 @@ body{background:var(--bg);color:var(--text);letter-spacing:-.01em}
 @keyframes scanArrowPulse{0%,100%{transform:translateX(0);opacity:.75}50%{transform:translateX(4px);opacity:1}}
 @media(max-width:420px){#scan-table-btn{min-height:76px;padding:11px 12px;gap:10px;border-radius:17px}.scan-qr-visual{width:45px;height:45px;flex-basis:45px}.scan-qr-copy b{font-size:14px}.scan-qr-copy small{font-size:10px}.success-flow-step{padding:9px}.success-flow-step b{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.scan-qr-beam,.scan-cta-arrow{animation:none!important}.success-heading{scroll-behavior:auto}}
+/* Simpler guest menu: keep search, filters, dishes, cart and orders; hide extras. */
+#customer .customer-explore-shortcut,#customer .menu-search-prime,#customer .helper{display:none!important}
 </style>
 <script src="./env-config.js"></script>
 <script src="./env-config-core.js"></script>
