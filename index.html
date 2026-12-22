@@ -1510,6 +1510,10 @@ body{background:var(--bg);color:var(--text);letter-spacing:-.01em}
 @media(prefers-reduced-motion:reduce){.scan-qr-beam,.scan-cta-arrow{animation:none!important}.success-heading{scroll-behavior:auto}}
 /* Simpler guest menu: keep search, filters, dishes, cart and orders; hide extras. */
 #customer .customer-explore-shortcut,#customer .menu-search-prime,#customer .helper{display:none!important}
+/* Easier waiter screen: bigger tap targets. */
+#waiter .table-grid button{min-height:64px;font-size:20px}
+#waiter #w-send-button{min-height:56px;font-size:18px}
+#waiter #w-menu .btn,#waiter #w-menu button{min-height:44px}
 </style>
 <script src="./env-config.js"></script>
 <script src="./env-config-core.js"></script>
@@ -5090,15 +5094,6 @@ function pickW(n, card) {
       String(o.table || '').padStart(2, '0') === num &&
       ['NEW','PREPARING','READY'].indexOf(String(o.status || '').toUpperCase()) >= 0;
   });
-  if (unexpectedOrders.length && !inService) {
-    if (confirm(window.mmI18n(
-      'Table ' + num + ' has an unexpected order and no seated customer.\nCancel this order?',
-      'टेबल ' + num + ' वर अनपेक्षित ऑर्डर आहे आणि ग्राहक बसवलेला नाही.\nही ऑर्डर रद्द करायची?'
-    ))) {
-      cancelUnexpectedTableOrders(num, unexpectedOrders);
-    }
-    return;
-  }
   if (!inService && !unexpectedOrders.length && typeof window.MM_SET_TABLE_VISIT_STATUS === 'function') {
     // Available: primary action is seat customer (one tap path from grid).
     // Still open the table detail so waiter can confirm identity if needed.
@@ -7690,9 +7685,9 @@ function drawSettings() {
     '<div class="settings-row"><label>Google Maps directions URL</label><input id="set-visit-directions" type="url" placeholder="https://maps.app.goo.gl/…" value="' + esc(s.directionsUrl || '') + '"></div>' +
     '<div class="settings-row"><label>Short visit message (optional)</label><input id="set-visit-note" placeholder="Dine in with us" value="' + esc(s.visitNote || '') + '"></div>' +
     '<div class="settings-row"><label>Admin contact phone</label><input id="set-phone" value="' + esc(s.adminPhone) + '"></div>' +
-    '<div class="setup"><h3>🧑‍🍳 Waiter names</h3><p>Add staff by name here. The app assigns stable IDs such as W01 automatically; waiter devices choose a name instead of typing an ID. This is an operational label, not a separate login.</p></div>' +
-    '<div style="display:flex;gap:8px;align-items:center;margin:8px 0 10px"><input id="owner-waiter-new-name" maxlength="80" placeholder="New waiter name" style="flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:#fff"><button type="button" class="btn btn-main btn-sm" onclick="saveOwnerWaiterName()" style="flex-shrink:0">Add</button></div>' +
-    '<div id="owner-waiter-list" class="setup" style="margin-bottom:14px">Loading waiter names…</div>' +
+    '<div class="setup" hidden><h3>🧑‍🍳 Waiter names</h3><p>Add staff by name here. The app assigns stable IDs such as W01 automatically; waiter devices choose a name instead of typing an ID. This is an operational label, not a separate login.</p></div>' +
+    '<div hidden style="display:flex;gap:8px;align-items:center;margin:8px 0 10px"><input id="owner-waiter-new-name" maxlength="80" placeholder="New waiter name" style="flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:#fff"><button type="button" class="btn btn-main btn-sm" onclick="saveOwnerWaiterName()" style="flex-shrink:0">Add</button></div>' +
+    '<div id="owner-waiter-list" hidden class="setup" style="margin-bottom:14px">Loading waiter names…</div>' +
     '<div class="setup"><h3>🔐 Staff accounts</h3><p>Create staff users in Supabase Authentication and assign each account a role. Do not store staff passwords in this browser.</p></div>' +
     '<h3 class="set-group "><span>Ordering</span><small>Tables, closed message and payments</small></h3>' +
     '<div class="settings-row"><label>Closed message</label><input id="set-closed" value="' + esc(s.closedMessage) + '"></div>' +
