@@ -1524,6 +1524,13 @@ body{background:var(--bg);color:var(--text);letter-spacing:-.01em}
 .mm-celebrate span{position:absolute;bottom:-40px;font-size:30px;animation:mmRise 1.6s ease-out forwards}
 @keyframes mmRise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-85vh) rotate(25deg) scale(1.2);opacity:0}}
 @media (prefers-reduced-motion:reduce){.mm-celebrate{display:none}}
+/* Serving is the waiter's job: kitchen only sees Ready; waiter gets a Ready-to-serve strip. */
+.k-wait-waiter{margin-top:8px;padding:10px;border-radius:10px;text-align:center;font-weight:800;background:rgba(40,160,110,.16);color:var(--ok,#3ecf8e)}
+.w-ready-strip{margin:8px 0 12px;padding:10px;border-radius:14px;border:2px solid var(--ok,#3ecf8e);background:rgba(40,160,110,.12)}
+.w-ready-strip[hidden]{display:none!important}
+.w-ready-title{display:block;margin-bottom:6px}
+.w-ready-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}
+.w-ready-row .btn{min-height:48px;min-width:110px}
 </style>
 <script src="./env-config.js"></script>
 <script src="./env-config-core.js"></script>
@@ -2255,6 +2262,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
   <div id="w-urgent-alert" class="role-alert-host" aria-live="assertive"></div>
   <div class="wrap">
     <div class="tip-banner mm-role-tip" id="w-tip" data-tip="w-tip"><span class="ic">💡</span><div class="tx"></div><button type="button" class="x" aria-label="Close tip" onclick="dismissTip('w-tip')">×</button></div>
+    <section id="w-ready-strip" class="w-ready-strip" aria-label="Ready to serve" hidden></section>
     <p class="waiter-pick-hint muted" id="w-table-picker-hint">Green = free · Orange = occupied · Red = needs you</p>
     <div class="tstate-legend" id="w-legend" aria-label="Table status guide"></div>
     <div class="table-grid waiter-tables-grid" id="w-tables"></div>
@@ -5019,10 +5027,10 @@ function updateWaiterTableIndicators() {
       return n && String(n.table_number || '').padStart(2, '0') === num && !n.resolved_at;
     }).map(function (n) { return String(n.notification_type || '').toUpperCase(); });
     var paymentAttention = alertTypes.indexOf('PAYMENT_CHECK') >= 0 || alertTypes.indexOf('GUEST_LEFT_UNPAID') >= 0 || alertTypes.indexOf('BILL_REQUEST') >= 0 || alertTypes.indexOf('CASH_AT_COUNTER') >= 0;
-    var unexpected = tableOrders.length > 0 && !inService;
+    var unexpected = false; // tables open by themselves, so an order is never 'unexpected'
     var glance = 'available';
     var stateLabel = window.mmI18n('Available', 'उपलब्ध');
-    var actionLabel = window.mmI18n('Seat customer', 'ग्राहक बसवा');
+    var actionLabel = window.mmI18n('Take order', 'ऑर्डर घ्या');
     if (unexpected) {
       glance = 'attention';
       stateLabel = window.mmI18n('Unexpected order', 'अनपेक्षित ऑर्डर');
@@ -5545,7 +5553,21 @@ async function releaseAbandonedTableVisit() {
   }
 }
 
+function renderWaiterReadyStrip() {
+  var host = document.getElementById('w-ready-strip'); if (!host) return;
+  var ready = (orders || []).filter(function (o) {
+    return o && String(o.status || '').toUpperCase() === 'READY' && !o.is_test_order && !o.archived_at;
+  }).sort(function (a, b) { return new Date(a.createdAt || 0) - new Date(b.createdAt || 0); });
+  if (!ready.length) { host.hidden = true; host.innerHTML = ''; return; }
+  host.hidden = false;
+  host.innerHTML = '<b class="w-ready-title">🍽️ ' + window.mmI18n('Ready to serve', 'देण्यासाठी तयार') + ' (' + ready.length + ')</b>' + ready.map(function (o) {
+    var n = (o.items || []).reduce(function (a, it) { return a + (Number(it.qty) || 1); }, 0);
+    return '<div class="w-ready-row"><span><b>' + window.mmI18n('Table', 'टेबल') + ' ' + esc(String(o.table || '').padStart(2, '0')) + '</b> · ' + n + ' ' + window.mmI18n('items', 'पदार्थ') + '</span>' +
+      '<button type="button" class="btn btn-ok" onclick="setStatus(\'' + String(o.id || '').replace(/'/g, '') + '\',\'SERVED\')">' + window.mmI18n('Served ✓', 'दिले ✓') + '</button></div>';
+  }).join('');
+}
 function drawWaiterOrders() {
+  renderWaiterReadyStrip();
   updateWaiterTableIndicators();
   renderWaiterVisitControl();
   var host = document.getElementById('w-live-orders'); if (!host) return;
@@ -5629,7 +5651,7 @@ function drawK() {
   var newHost = document.getElementById('k-new'), prepHost = document.getElementById('k-prep'), readyHost = document.getElementById('k-ready');
   if (newHost) newHost.innerHTML = N.map(function(o){ return card(o,'PREPARING','START COOKING', 'var(--gold2)'); }).join('') || '<p class="k-empty">' + window.mmI18n('No orders yet — new orders will appear here.','अजून ऑर्डर नाहीत — नवीन ऑर्डर येथे दिसतील.') + '</p>';
   if (prepHost) prepHost.innerHTML = P.map(function(o){ return card(o,'READY','MARK READY', 'var(--warn)'); }).join('') || '<p class="k-empty">' + window.mmI18n('No orders cooking yet.','अजून कोणतीही ऑर्डर बनत नाही.') + '</p>';
-  if (readyHost) readyHost.innerHTML = R.map(function(o){ return card(o,'SERVED','SERVED', 'var(--ok)'); }).join('') || '<p class="k-empty">' + window.mmI18n('No orders ready yet.','अजून कोणतीही ऑर्डर तयार नाही.') + '</p>';
+  if (readyHost) readyHost.innerHTML = R.map(function(o){ return card(o,'SERVED','', 'var(--ok)').replace(/<button type="button" class="kitchen-status-btn"[\s\S]*?<\/button>/, '<div class="k-wait-waiter">' + window.mmI18n('✓ Ready — waiter will serve','✓ तयार — वेटर देईल') + '</div>'); }).join('') || '<p class="k-empty">' + window.mmI18n('No orders ready yet.','अजून कोणतीही ऑर्डर तयार नाही.') + '</p>';
 }
 function drawKMenu() {
   var host = document.getElementById('k-menu');
