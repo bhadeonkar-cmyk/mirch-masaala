@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta name="mm-version" content="2026-12-24-3">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
@@ -1531,6 +1532,18 @@ body{background:var(--bg);color:var(--text);letter-spacing:-.01em}
 .w-ready-title{display:block;margin-bottom:6px}
 .w-ready-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}
 .w-ready-row .btn{min-height:48px;min-width:110px}
+/* Big success card + update bar + version label. */
+#mm-success-card{position:fixed;left:12px;right:12px;bottom:92px;z-index:10000;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;background:#14301f;border:2px solid #3ecf8e;box-shadow:0 12px 40px rgba(0,0,0,.6);color:#fff;animation:mmCardIn .35s cubic-bezier(.2,1.2,.4,1)}
+#mm-success-card.out{opacity:0;transform:translateY(20px);transition:.4s}
+#mm-success-card b{display:block;font-size:20px}#mm-success-card small{display:block;opacity:.8;margin-top:2px}
+#mm-success-card svg{width:46px;height:46px;flex:none}
+#mm-success-card circle{fill:none;stroke:#3ecf8e;stroke-width:3}
+#mm-success-card path{fill:none;stroke:#3ecf8e;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:mmTick .5s .2s forwards}
+@keyframes mmTick{to{stroke-dashoffset:0}}@keyframes mmCardIn{from{opacity:0;transform:translateY(40px) scale(.9)}to{opacity:1;transform:none}}
+#mm-update-bar{position:fixed;left:0;right:0;top:0;z-index:10001;display:flex;justify-content:center;align-items:center;gap:12px;padding:10px;background:#b8892e;color:#1b1410;font-weight:800}
+#mm-update-bar button{min-height:40px;padding:0 16px;border:0;border-radius:10px;font-weight:800;background:#1b1410;color:#f5d58a}
+#mm-version-tag{position:fixed;left:6px;bottom:2px;z-index:5;font-size:10px;opacity:.45;color:#fff;pointer-events:none}
+.mm-celebrate span{font-size:38px}
 </style>
 <script src="./env-config.js"></script>
 <script src="./env-config-core.js"></script>
@@ -8721,15 +8734,47 @@ window.setWDietFilter = setWDietFilter;
     if (/setStatus\([^)]*'READY'\)/.test(oc)) window.mmCelebrate(['🍽️', '✨', '👏']);
     else if (/setStatus\([^)]*'SERVED'\)/.test(oc)) window.mmCelebrate(['😋', '🎉', '💛']);
   });
-  var oldSend = window.wSend;
-  if (typeof oldSend === 'function') {
-    window.wSend = function () {
-      var before = window.MM_WAITER_CONFIRMATION_APPROVED;
-      var r = oldSend.apply(this, arguments);
-      if (before && typeof wCart !== 'undefined' && !wCart.length) window.mmCelebrate(['👨‍🍳', '🔥', '✨']);
+  // Big, smooth success card for the main moments (order sent, ready, served).
+  window.mmSuccessCard = function (title, sub, emojis) {
+    try {
+      var old = document.getElementById('mm-success-card'); if (old) old.remove();
+      var c = document.createElement('div'); c.id = 'mm-success-card'; c.setAttribute('role', 'status');
+      c.innerHTML = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg><div><b></b><small></small></div>';
+      c.querySelector('b').textContent = title; c.querySelector('small').textContent = sub || '';
+      document.body.appendChild(c); window.mmCelebrate(emojis);
+      setTimeout(function () { c.classList.add('out'); }, 2600); setTimeout(function () { if (c.parentNode) c.remove(); }, 3100);
+    } catch (e) {}
+  };
+  var oldToast = window.toast;
+  if (typeof oldToast === 'function') {
+    window.toast = function (m) {
+      var r = oldToast.apply(this, arguments);
+      var txt = String(m || '');
+      if (/sent to kitchen|Ticket .* sent/i.test(txt)) window.mmSuccessCard(window.mmI18n('Sent to kitchen ✓', 'किचनला पाठवले ✓'), txt, ['👨‍🍳', '🔥', '✨']);
       return r;
     };
   }
+  // Tell phones when a newer version of the app is available.
+  var mine = (document.querySelector('meta[name="mm-version"]') || {}).content;
+  function checkVersion() {
+    try {
+      if (!mine || !/^https?:$/.test(location.protocol) || navigator.onLine === false || document.hidden) return;
+      fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (h) {
+        var m = h.match(/name="mm-version" content="([^"]+)"/);
+        if (m && m[1] !== mine && !document.getElementById('mm-update-bar')) {
+          var bar = document.createElement('div'); bar.id = 'mm-update-bar';
+          bar.innerHTML = '<span></span><button type="button"></button>';
+          bar.querySelector('span').textContent = window.mmI18n('A new version is ready.', 'नवीन आवृत्ती तयार आहे.');
+          var btn = bar.querySelector('button'); btn.textContent = window.mmI18n('Update now', 'आता अपडेट करा');
+          btn.onclick = function () { fetch(location.href, { cache: 'reload' }).finally(function () { location.reload(); }); };
+          document.body.appendChild(bar);
+        }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  setTimeout(checkVersion, 4000); setInterval(checkVersion, 90000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(checkVersion, 500); });
+  var tag = document.createElement('div'); tag.id = 'mm-version-tag'; tag.textContent = 'v' + (mine || '').replace(/^2026-/, ''); document.body.appendChild(tag);
   var oldGo = window.go;
   if (typeof oldGo === 'function') window.go = function () { var r = oldGo.apply(this, arguments); setTimeout(fillTips, 0); return r; };
   document.addEventListener('DOMContentLoaded', fillTips); setTimeout(fillTips, 800);
