@@ -1514,6 +1514,16 @@ body{background:var(--bg);color:var(--text);letter-spacing:-.01em}
 #waiter .table-grid button{min-height:64px;font-size:20px}
 #waiter #w-send-button{min-height:56px;font-size:18px}
 #waiter #w-menu .btn,#waiter #w-menu button{min-height:44px}
+/* Waiter: the ticket and Send button stay at the bottom of the screen. */
+#waiter .w-ticket{position:sticky;bottom:0;z-index:20;box-shadow:0 -10px 24px rgba(0,0,0,.55);background:#1b1410!important}
+#waiter #w-cart{max-height:84px;overflow:auto}
+#waiter #w-notes{min-height:36px!important;height:36px}
+/* Friendly role tips + celebration burst (no images, works offline). */
+.mm-role-tip{touch-action:pan-y;transition:transform .2s,opacity .2s}
+.mm-celebrate{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}
+.mm-celebrate span{position:absolute;bottom:-40px;font-size:30px;animation:mmRise 1.6s ease-out forwards}
+@keyframes mmRise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-85vh) rotate(25deg) scale(1.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.mm-celebrate{display:none}}
 </style>
 <script src="./env-config.js"></script>
 <script src="./env-config-core.js"></script>
@@ -2244,6 +2254,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
   </div>
   <div id="w-urgent-alert" class="role-alert-host" aria-live="assertive"></div>
   <div class="wrap">
+    <div class="tip-banner mm-role-tip" id="w-tip" data-tip="w-tip"><span class="ic">💡</span><div class="tx"></div><button type="button" class="x" aria-label="Close tip" onclick="dismissTip('w-tip')">×</button></div>
     <p class="waiter-pick-hint muted" id="w-table-picker-hint">Green = free · Orange = occupied · Red = needs you</p>
     <div class="tstate-legend" id="w-legend" aria-label="Table status guide"></div>
     <div class="table-grid waiter-tables-grid" id="w-tables"></div>
@@ -2259,7 +2270,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
       <div class="diet-filters" id="w-diet-filters" role="group" aria-label="Filter by food type"></div>
       <div class="cats" id="w-cats"></div>
       <div id="w-menu" style="max-height:32vh;overflow:auto;margin-bottom:10px"></div>
-      <div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px">
+      <div class="w-ticket" style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px">
         <div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px">
           <span id="w-ticket-label">Ticket</span><span class="gold" id="w-total">₹0</span>
         </div>
@@ -2280,6 +2291,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
     <div class="staff-top-actions"><button type="button" class="staff-bell" aria-label="Alert options" title="Alert options" onclick="enableRoleNotifications()">🔔</button><span class="muted" id="k-time" style="font-size:12px"></span></div>
   </div>
   <div id="k-urgent-alert" class="role-alert-host" aria-live="assertive"></div>
+  <div class="tip-banner mm-role-tip" id="k-tip" data-tip="k-tip"><span class="ic">💡</span><div class="tx"></div><button type="button" class="x" aria-label="Close tip" onclick="dismissTip('k-tip')">×</button></div>
   <p class="k-queue-title">LIVE ORDER QUEUE · tap when each step is done</p>
   <div class="stats" id="k-stats"></div>
   <div class="kds">
@@ -2299,6 +2311,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
     <button type="button" class="back" onclick="logout()">← Exit</button>
     <strong class="gold">Owner</strong>
     <div class="staff-top-actions"><button type="button" class="staff-bell" aria-label="Alert options" title="Alert options" onclick="enableRoleNotifications()">🔔</button><button type="button" class="back" id="open-btn" onclick="toggleOpen()">OPEN</button></div>
+  <div class="tip-banner mm-role-tip" id="o-tip" data-tip="o-tip"><span class="ic">💡</span><div class="tx"></div><button type="button" class="x" aria-label="Close tip" onclick="dismissTip('o-tip')">×</button></div>
   </div>
   <div id="a-urgent-alert" class="role-alert-host" aria-live="assertive"></div>
   <div id="a-maintenance-reminder" aria-live="polite"></div>
@@ -8642,5 +8655,63 @@ window.setWDietFilter = setWDietFilter;
 </script>
 <script src="./app-language.js?v=20261108b2"></script>
 <script src="./supabase-live.js"></script>
+
+<script>
+(function () {
+  var TIPS = {
+    'w-tip': ['Tap a green table, add dishes, then tap the big “Send to kitchen” button at the bottom.', 'हिरवा टेबल दाबा, पदार्थ जोडा, मग खाली मोठे “Send to kitchen” बटण दाबा.'],
+    'k-tip': ['Tap the big button on each ticket when that step is done: New → Cooking → Ready.', 'प्रत्येक ऑर्डरचे काम झाले की मोठे बटण दाबा: नवीन → बनत आहे → तयार.'],
+    'o-tip': ['Tabs: Orders, Table QR, Menu, Settings. First add your UPI ID and WhatsApp number in Settings.', 'टॅब: ऑर्डर, टेबल QR, मेनू, सेटिंग्ज. आधी सेटिंग्जमध्ये UPI ID आणि WhatsApp नंबर टाका.']
+  };
+  function t(pair) { return typeof window.mmI18n === 'function' ? window.mmI18n(pair[0], pair[1]) : pair[0]; }
+  function fillTips() {
+    Object.keys(TIPS).forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      var tx = el.querySelector('.tx'); if (tx) tx.textContent = t(TIPS[id]);
+      try { if (localStorage.getItem('mm_tip_' + id) === '1') el.style.display = 'none'; } catch (e) {}
+    });
+  }
+  // Swipe a tip sideways to dismiss it.
+  var sx = null;
+  document.addEventListener('touchstart', function (e) { var b = e.target.closest && e.target.closest('.mm-role-tip'); sx = b ? e.touches[0].clientX : null; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (sx === null) return;
+    var b = e.target.closest && e.target.closest('.mm-role-tip'); var dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (b && Math.abs(dx) > 60) { b.style.transform = 'translateX(' + (dx > 0 ? 120 : -120) + '%)'; b.style.opacity = '0'; setTimeout(function () { window.dismissTip(b.id); }, 200); }
+  }, { passive: true });
+  window.mmCelebrate = function (emojis) {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var box = document.createElement('div'); box.className = 'mm-celebrate'; box.setAttribute('aria-hidden', 'true');
+      var list = emojis || ['🎉', '✨', '🍛'];
+      for (var i = 0; i < 14; i++) {
+        var sp = document.createElement('span'); sp.textContent = list[i % list.length];
+        sp.style.left = (5 + Math.random() * 90) + '%'; sp.style.animationDelay = (Math.random() * 0.4) + 's';
+        box.appendChild(sp);
+      }
+      document.body.appendChild(box); setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 2400);
+    } catch (e) {}
+  };
+  // Celebrate when staff tap the final buttons: Send to kitchen, Ready, Served.
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button'); if (!b) return;
+    var oc = b.getAttribute('onclick') || '';
+    if (/setStatus\([^)]*'READY'\)/.test(oc)) window.mmCelebrate(['🍽️', '✨', '👏']);
+    else if (/setStatus\([^)]*'SERVED'\)/.test(oc)) window.mmCelebrate(['😋', '🎉', '💛']);
+  });
+  var oldSend = window.wSend;
+  if (typeof oldSend === 'function') {
+    window.wSend = function () {
+      var before = window.MM_WAITER_CONFIRMATION_APPROVED;
+      var r = oldSend.apply(this, arguments);
+      if (before && typeof wCart !== 'undefined' && !wCart.length) window.mmCelebrate(['👨‍🍳', '🔥', '✨']);
+      return r;
+    };
+  }
+  var oldGo = window.go;
+  if (typeof oldGo === 'function') window.go = function () { var r = oldGo.apply(this, arguments); setTimeout(fillTips, 0); return r; };
+  document.addEventListener('DOMContentLoaded', fillTips); setTimeout(fillTips, 800);
+})();
+</script>
 </body>
 </html>
