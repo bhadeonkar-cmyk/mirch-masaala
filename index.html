@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="mm-version" content="2026-12-24-3">
+<meta name="mm-version" content="2026-12-25-1">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
@@ -1544,6 +1544,34 @@ body{background:var(--bg);color:var(--text);letter-spacing:-.01em}
 #mm-update-bar button{min-height:40px;padding:0 16px;border:0;border-radius:10px;font-weight:800;background:#1b1410;color:#f5d58a}
 #mm-version-tag{position:fixed;left:6px;bottom:2px;z-index:5;font-size:10px;opacity:.45;color:#fff;pointer-events:none}
 .mm-celebrate span{font-size:38px}
+/* Guide hand: points at the next button after a short pause. */
+#mm-guide{position:fixed;z-index:9998;pointer-events:none;width:0;height:0}
+#mm-guide .fing{position:absolute;left:-18px;font-size:38px;animation:mmTap 1s ease-in-out infinite;filter:drop-shadow(0 4px 6px rgba(0,0,0,.6))}
+#mm-guide.below .fing{top:0}#mm-guide.above .fing{top:-44px;transform:rotate(180deg);animation-name:mmTapUp}
+#mm-guide .ring{position:absolute;left:-24px;top:-14px;width:48px;height:48px;border-radius:50%;border:3px solid #f5d58a;opacity:0;animation:mmRing 1s ease-out infinite}
+#mm-guide.above .ring{top:-24px}
+#mm-guide .bub{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;background:#f5d58a;color:#1b1410;font-weight:800;font-size:13px;padding:6px 12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#mm-guide.below .bub{top:44px}#mm-guide.above .bub{top:-84px}
+@keyframes mmTap{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes mmTapUp{0%,100%{transform:translateY(0) rotate(180deg)}50%{transform:translateY(10px) rotate(180deg)}}
+@keyframes mmRing{0%{transform:scale(.5);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+/* Customer order status animation */
+.mm-stat{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(245,213,138,.08)}
+.mm-stat b{flex:1;font-size:14px}
+.mm-ic{position:relative;font-size:30px;display:inline-block}
+.mm-st-NEW .mm-ic{animation:mmPulse 1.4s ease-in-out infinite}
+.mm-st-PREPARING .mm-ic{animation:mmWobble 1.1s ease-in-out infinite}
+.mm-st-READY .mm-ic{animation:mmRing2 .9s ease-in-out infinite;transform-origin:50% 10%}
+.mm-st-SERVED .mm-ic,.mm-st-PAID .mm-ic{animation:mmPulse 2s ease-in-out infinite}
+.mm-ic s{position:absolute;top:-8px;width:5px;height:12px;border-radius:5px;background:rgba(255,255,255,.55);animation:mmSteam 1.4s ease-in infinite;text-decoration:none}
+.mm-ic s:nth-of-type(1){left:6px}.mm-ic s:nth-of-type(2){left:15px;animation-delay:.4s}.mm-ic s:nth-of-type(3){left:23px;animation-delay:.8s}
+.mm-dots{display:flex;gap:5px}.mm-dots i{width:9px;height:9px;border-radius:50%;background:#4a3f33}
+.mm-dots i.done{background:#3ecf8e}.mm-dots i.now{background:#f5d58a;animation:mmPulse 1s infinite}
+@keyframes mmPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+@keyframes mmWobble{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes mmRing2{0%,100%{transform:rotate(0)}25%{transform:rotate(14deg)}75%{transform:rotate(-14deg)}}
+@keyframes mmSteam{0%{transform:translateY(0);opacity:0}30%{opacity:.8}100%{transform:translateY(-16px);opacity:0}}
+@media (prefers-reduced-motion:reduce){#mm-guide .fing,#mm-guide .ring,.mm-ic,.mm-ic s,.mm-dots i{animation:none!important}}
 </style>
 <script src="./env-config.js"></script>
 <script src="./env-config-core.js"></script>
@@ -8778,6 +8806,55 @@ window.setWDietFilter = setWDietFilter;
   var oldGo = window.go;
   if (typeof oldGo === 'function') window.go = function () { var r = oldGo.apply(this, arguments); setTimeout(fillTips, 0); return r; };
   document.addEventListener('DOMContentLoaded', fillTips); setTimeout(fillTips, 800);
+})();
+</script>
+
+<script>
+(function () {
+  var hand = null, lastTarget = null, idleTimer = null, shownAt = 0;
+  function visible(el) { if (!el) return false; var r = el.getBoundingClientRect(); var cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && r.bottom > 0 && r.top < innerHeight; }
+  function screenId() { var el = document.querySelector('.screen.on'); return el ? el.id : ''; }
+  function pickTarget() {
+    var id = screenId();
+    if (id === 'customer') { var cb = document.getElementById('cart-bar'); return visible(cb) ? [cb, ['Tap here to see your order', 'ऑर्डर पाहण्यासाठी येथे दाबा']] : null; }
+    if (id === 'cart') { var po = document.getElementById('place-order-button'); return visible(po) ? [po, ['Tap to place your order', 'ऑर्डर देण्यासाठी येथे दाबा']] : null; }
+    if (id === 'waiter') {
+      var rd = document.querySelector('#w-ready-strip:not([hidden]) .w-ready-row .btn'); if (visible(rd)) return [rd, ['Food is ready — tap when served', 'जेवण तयार — दिल्यावर दाबा']];
+      var sb = document.getElementById('w-send-button'), area = document.getElementById('w-area');
+      if (area && area.style.display !== 'none' && visible(sb) && typeof wCart !== 'undefined' && wCart.length) return [sb, ['Tap to send to kitchen', 'किचनला पाठवण्यासाठी दाबा']];
+      var tb = document.querySelector('#waiter .table-grid button[data-state="available"]'); if (visible(tb) && (!area || area.style.display === 'none')) return [tb, ['Tap a table to take an order', 'ऑर्डर घेण्यासाठी टेबल दाबा']];
+    }
+    if (id === 'kitchen') { var kb = document.querySelector('#k-new .kitchen-status-btn, #k-cooking .kitchen-status-btn, #k-prep .kitchen-status-btn'); if (!kb) kb = document.querySelector('#kitchen .kitchen-status-btn'); return visible(kb) ? [kb, ['Tap when this step is done', 'हे काम झाल्यावर दाबा']] : null; }
+    return null;
+  }
+  function hide() { if (hand) { hand.remove(); hand = null; } }
+  function show(el, text) {
+    hide(); var r = el.getBoundingClientRect();
+    hand = document.createElement('div'); hand.id = 'mm-guide'; hand.setAttribute('aria-hidden', 'true');
+    hand.innerHTML = '<span class="ring"></span><span class="fing">👆</span><span class="bub"></span>';
+    hand.querySelector('.bub').textContent = window.mmI18n(text[0], text[1]);
+    var below = r.top < 150 || r.bottom + 90 < innerHeight;
+    hand.className = below ? 'below' : 'above';
+    hand.style.left = Math.min(Math.max(r.left + r.width / 2, 70), innerWidth - 70) + 'px';
+    hand.style.top = (below ? r.bottom - 6 : r.top + 6) + 'px';
+    document.body.appendChild(hand); shownAt = Date.now(); lastTarget = el;
+    var bub = hand.querySelector('.bub'), bw = bub.offsetWidth, cx = parseFloat(hand.style.left);
+    var shift = 0; if (cx - bw / 2 < 8) shift = 8 - (cx - bw / 2); else if (cx + bw / 2 > innerWidth - 8) shift = (innerWidth - 8) - (cx + bw / 2);
+    bub.style.marginLeft = shift + 'px';
+    setTimeout(function () { if (hand && Date.now() - shownAt >= 8900) hide(); }, 9000);
+  }
+  function tick() {
+    try {
+      if (document.hidden || Date.now() - lastInput < 3500) { if (Date.now() - lastInput < 3500) hide(); return; }
+      var t = pickTarget(); if (!t) { hide(); return; }
+      if (hand && lastTarget === t[0]) return;
+      if (lastTarget === t[0] && Date.now() - shownAt < 30000) return; // do not nag the same target again for 30 s
+      show(t[0], t[1]);
+    } catch (e) {}
+  }
+  var lastInput = Date.now();
+  ['touchstart', 'click', 'scroll', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { lastInput = Date.now(); hide(); }, { passive: true, capture: true }); });
+  setInterval(tick, 2000);
 })();
 </script>
 </body>
