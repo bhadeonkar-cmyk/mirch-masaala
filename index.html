@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="mm-version" content="2026-12-25-1">
+<meta name="mm-version" content="2026-12-25-2">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
@@ -1572,6 +1572,26 @@ body{background:var(--bg);color:var(--text);letter-spacing:-.01em}
 @keyframes mmRing2{0%,100%{transform:rotate(0)}25%{transform:rotate(14deg)}75%{transform:rotate(-14deg)}}
 @keyframes mmSteam{0%{transform:translateY(0);opacity:0}30%{opacity:.8}100%{transform:translateY(-16px);opacity:0}}
 @media (prefers-reduced-motion:reduce){#mm-guide .fing,#mm-guide .ring,.mm-ic,.mm-ic s,.mm-dots i{animation:none!important}}
+/* Picture animations (assets/fx). */
+#mm-success-card .pic{width:64px;height:64px;flex:none;object-fit:contain;animation:mmPop .6s cubic-bezier(.2,1.4,.4,1)}
+@keyframes mmPop{0%{transform:scale(.2) rotate(-12deg);opacity:0}70%{transform:scale(1.15) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+#mm-splash{position:fixed;inset:0;z-index:10002;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#1b1410;pointer-events:none;animation:mmFadeIn .4s ease}
+#mm-splash img{width:140px;height:140px;animation:mmPop .8s cubic-bezier(.2,1.4,.4,1)}
+#mm-splash b{color:#f5d58a;font-size:22px;letter-spacing:.5px}
+#mm-splash.out{opacity:0;transition:opacity .6s ease}
+@keyframes mmFadeIn{from{opacity:0}to{opacity:1}}
+.order-progress .progress-chef{display:inline-block;width:46px;height:46px;line-height:46px;text-align:center}
+.order-progress[data-st="NEW"] .progress-chef,.order-progress[data-st="PREPARING"] .progress-chef,.order-progress[data-st="READY"] .progress-chef,.order-progress[data-st="SERVED"] .progress-chef,.order-progress[data-st="PAID"] .progress-chef{font-size:0;background:center/contain no-repeat}
+.order-progress[data-st="NEW"] .progress-chef{background-image:url(assets/fx/pic-order-sent.png);animation:mmPulse 1.6s ease-in-out infinite}
+.order-progress[data-st="PREPARING"] .progress-chef{background-image:url(assets/fx/pic-cooking.png);animation:mmShake .7s ease-in-out infinite}
+.order-progress[data-st="READY"] .progress-chef{background-image:url(assets/fx/pic-ready.png);animation:mmSwing .9s ease-in-out infinite;transform-origin:50% 20%}
+.order-progress[data-st="SERVED"] .progress-chef{background-image:url(assets/fx/pic-served.png);animation:mmPulse 2s ease-in-out infinite}
+.order-progress[data-st="PAID"] .progress-chef{background-image:url(assets/fx/pic-paid.png);animation:mmPulse 2s ease-in-out infinite}
+@keyframes mmShake{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-3px) rotate(-5deg)}75%{transform:translateX(3px) rotate(5deg)}}
+@keyframes mmSwing{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+@keyframes mmPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+button:active,.btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.order-progress .progress-chef,#mm-success-card .pic,#mm-splash img{animation:none!important}}
 </style>
 <script src="./env-config.js"></script>
 <script src="./env-config-core.js"></script>
@@ -3873,10 +3893,15 @@ function progressStepsMarkup(percent) {
     return '<span class="' + cls + '"><i class="step-dot" aria-hidden="true"></i><em>' + label + '</em></span>';
   }).join('');
 }
+function mmProgKey(o) {
+  var a = String((o && o.approvalStatus) || 'APPROVED').toUpperCase();
+  var st = String((o && o.status) || 'NEW').toUpperCase(); if (st === 'COOKING') st = 'PREPARING';
+  return (a === 'PENDING' || a === 'REJECTED' || st === 'CANCELLED') ? '' : st;
+}
 function progressMarkup(o) {
   var p = orderProgressState(o);
   var safeId = String(o.id || 'order').replace(/[^a-zA-Z0-9_-]/g, '');
-  return '<div class="order-progress" data-progress-order="' + safeId + '">' +
+  return '<div class="order-progress" data-st="' + mmProgKey(o) + '" data-progress-order="' + safeId + '">' +
     '<div class="progress-heading"><span class="progress-chef" data-progress-emoji>' + p.emoji + '</span><strong class="progress-title" data-progress-title>' + p.title + '</strong><span class="progress-percent" data-progress-percent>' + p.percent + '%</span></div>' +
     '<div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p.percent + '"><div class="progress-fill" data-progress-fill style="width:' + p.percent + '%"></div></div>' +
     '<div class="progress-steps" data-progress-steps>' + progressStepsMarkup(p.percent) + '</div><p class="progress-caption" data-progress-caption>' + p.caption + '</p></div>';
@@ -3889,6 +3914,7 @@ function refreshProgressViews() {
     var order = orders.find(function(o){ return String(o.id).replace(/[^a-zA-Z0-9_-]/g, '') === id; });
     if (!order) return;
     var p = orderProgressState(order);
+    el.setAttribute('data-st', mmProgKey(order));
     var title = el.querySelector('[data-progress-title]'), pct = el.querySelector('[data-progress-percent]');
     var fill = el.querySelector('[data-progress-fill]'), caption = el.querySelector('[data-progress-caption]');
     var emoji = el.querySelector('[data-progress-emoji]'), track = el.querySelector('[role="progressbar"]');
@@ -8759,15 +8785,16 @@ window.setWDietFilter = setWDietFilter;
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button'); if (!b) return;
     var oc = b.getAttribute('onclick') || '';
-    if (/setStatus\([^)]*'READY'\)/.test(oc)) window.mmCelebrate(['🍽️', '✨', '👏']);
-    else if (/setStatus\([^)]*'SERVED'\)/.test(oc)) window.mmCelebrate(['😋', '🎉', '💛']);
+    if (/setStatus\([^)]*'READY'\)/.test(oc)) window.mmSuccessCard(window.mmI18n('Ready ✓', 'तयार ✓'), window.mmI18n('The waiter will serve it.', 'वेटर देईल.'), ['🍽️', '✨', '👏'], 'ready');
+    else if (/setStatus\([^)]*'SERVED'\)/.test(oc)) window.mmSuccessCard(window.mmI18n('Served ✓', 'दिले ✓'), window.mmI18n('Enjoy your meal!', 'जेवणाचा आनंद घ्या!'), ['😋', '🎉', '💛'], 'served');
   });
   // Big, smooth success card for the main moments (order sent, ready, served).
-  window.mmSuccessCard = function (title, sub, emojis) {
+  window.mmSuccessCard = function (title, sub, emojis, pic) {
     try {
       var old = document.getElementById('mm-success-card'); if (old) old.remove();
       var c = document.createElement('div'); c.id = 'mm-success-card'; c.setAttribute('role', 'status');
-      c.innerHTML = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg><div><b></b><small></small></div>';
+      var icon = pic ? '<img class="pic" alt="" src="assets/fx/pic-' + pic + '.png">' : '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg>';
+      c.innerHTML = icon + '<div><b></b><small></small></div>';
       c.querySelector('b').textContent = title; c.querySelector('small').textContent = sub || '';
       document.body.appendChild(c); window.mmCelebrate(emojis);
       setTimeout(function () { c.classList.add('out'); }, 2600); setTimeout(function () { if (c.parentNode) c.remove(); }, 3100);
@@ -8778,7 +8805,8 @@ window.setWDietFilter = setWDietFilter;
     window.toast = function (m) {
       var r = oldToast.apply(this, arguments);
       var txt = String(m || '');
-      if (/sent to kitchen|Ticket .* sent/i.test(txt)) window.mmSuccessCard(window.mmI18n('Sent to kitchen ✓', 'किचनला पाठवले ✓'), txt, ['👨‍🍳', '🔥', '✨']);
+      if (/sent to kitchen|Ticket .* sent/i.test(txt)) window.mmSuccessCard(window.mmI18n('Sent to kitchen ✓', 'किचनला पाठवले ✓'), txt, ['👨‍🍳', '🔥', '✨'], 'order-sent');
+      else if (/payment (confirmed|saved)|पेमेंट (पुष्ट|जतन)/i.test(txt)) window.mmSuccessCard(window.mmI18n('Payment done ✓', 'पेमेंट झाले ✓'), txt, ['💰', '✨', '🎉'], 'paid');
       return r;
     };
   }
@@ -8855,6 +8883,16 @@ window.setWDietFilter = setWDietFilter;
   var lastInput = Date.now();
   ['touchstart', 'click', 'scroll', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { lastInput = Date.now(); hide(); }, { passive: true, capture: true }); });
   setInterval(tick, 2000);
+})();
+</script>
+
+<script>
+(function () {
+  try { if (sessionStorage.getItem('mm_splash') === '1' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; sessionStorage.setItem('mm_splash', '1'); } catch (e) {}
+  var d = document.createElement('div'); d.id = 'mm-splash'; d.setAttribute('aria-hidden', 'true');
+  d.innerHTML = '<img alt="" src="assets/fx/pic-logo.png"><b>Mirch Masaala</b>';
+  document.body.appendChild(d);
+  setTimeout(function () { d.classList.add('out'); }, 1300); setTimeout(function () { if (d.parentNode) d.remove(); }, 1900);
 })();
 </script>
 </body>
