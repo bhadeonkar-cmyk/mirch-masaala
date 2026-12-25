@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="mm-version" content="2026-12-25-2">
+<meta name="mm-version" content="2026-12-25-3">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
@@ -1592,6 +1592,13 @@ body{background:var(--bg);color:var(--text);letter-spacing:-.01em}
 @keyframes mmPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 button:active,.btn:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){.order-progress .progress-chef,#mm-success-card .pic,#mm-splash img{animation:none!important}}
+/* Waiter: Send to kitchen bar that never scrolls away. */
+#w-sendbar{position:fixed;left:0;right:0;bottom:0;z-index:9990;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#1b1410;border-top:2px solid #f5d58a;box-shadow:0 -10px 24px rgba(0,0,0,.6)}
+#w-sendbar[hidden]{display:none!important}
+#w-sendbar .info{font-weight:800;color:#f5d58a}
+#w-sendbar .btn{min-height:52px;padding:0 20px;font-size:17px;white-space:nowrap}
+body.w-has-sendbar #waiter{padding-bottom:84px}
+body.w-has-sendbar #w-version-tag,body.w-has-sendbar #mm-version-tag{bottom:70px}
 </style>
 <script src="./env-config.js"></script>
 <script src="./env-config-core.js"></script>
@@ -8849,6 +8856,7 @@ window.setWDietFilter = setWDietFilter;
     if (id === 'waiter') {
       var rd = document.querySelector('#w-ready-strip:not([hidden]) .w-ready-row .btn'); if (visible(rd)) return [rd, ['Food is ready — tap when served', 'जेवण तयार — दिल्यावर दाबा']];
       var sb = document.getElementById('w-send-button'), area = document.getElementById('w-area');
+      var bb = document.querySelector('#w-sendbar:not([hidden]) button'); if (visible(bb) && typeof wCart !== 'undefined' && wCart.length) return [bb, ['Tap to send to kitchen', 'किचनला पाठवण्यासाठी दाबा']];
       if (area && area.style.display !== 'none' && visible(sb) && typeof wCart !== 'undefined' && wCart.length) return [sb, ['Tap to send to kitchen', 'किचनला पाठवण्यासाठी दाबा']];
       var tb = document.querySelector('#waiter .table-grid button[data-state="available"]'); if (visible(tb) && (!area || area.style.display === 'none')) return [tb, ['Tap a table to take an order', 'ऑर्डर घेण्यासाठी टेबल दाबा']];
     }
@@ -8893,6 +8901,29 @@ window.setWDietFilter = setWDietFilter;
   d.innerHTML = '<img alt="" src="assets/fx/pic-logo.png"><b>Mirch Masaala</b>';
   document.body.appendChild(d);
   setTimeout(function () { d.classList.add('out'); }, 1300); setTimeout(function () { if (d.parentNode) d.remove(); }, 1900);
+})();
+</script>
+
+<script>
+(function () {
+  var bar = document.createElement('div'); bar.id = 'w-sendbar'; bar.hidden = true;
+  bar.innerHTML = '<span class="info"></span><button type="button" class="btn btn-main"></button>';
+  document.body.appendChild(bar);
+  var btn = bar.querySelector('button'), info = bar.querySelector('.info');
+  btn.addEventListener('click', function () { if (typeof wSend === 'function') wSend(); });
+  function update() {
+    try {
+      var scr = document.querySelector('.screen.on'), area = document.getElementById('w-area');
+      var n = (typeof wCart !== 'undefined' && wCart) ? wCart.reduce(function (a, i) { return a + (Number(i.qty) || 1); }, 0) : 0;
+      var show = scr && scr.id === 'waiter' && area && area.style.display !== 'none' && n > 0;
+      bar.hidden = !show; document.body.classList.toggle('w-has-sendbar', !!show);
+      if (!show) return;
+      var tot = (document.getElementById('w-total') || {}).textContent || '';
+      info.textContent = n + ' ' + window.mmI18n('items', 'पदार्थ') + ' · ' + tot;
+      btn.textContent = window.mmI18n('Send to kitchen', 'किचनला पाठवा') + ' →';
+    } catch (e) {}
+  }
+  setInterval(update, 400);
 })();
 </script>
 </body>
