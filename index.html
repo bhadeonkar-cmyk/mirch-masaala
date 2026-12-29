@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="mm-version" content="2026-12-29-1">
+<meta name="mm-version" content="2026-12-29-4">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
@@ -2281,6 +2281,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
       <div class="success-mark"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path class="success-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     </div>
     <h1 class="gold success-heading" style="margin:8px 0">🎉 Congratulations! Your order is confirmed</h1>
+    <div id="my-token" hidden style="text-align:center;margin:6px 0 12px"><div style="font-size:14px;opacity:.85" data-i18n-skip>Your number is</div><div id="my-token-n" style="font-size:72px;font-weight:800;line-height:1;color:var(--gold,#f0a04b)"></div><div style="font-size:12px;opacity:.75;margin-top:4px">Watch the TV screen for this number</div></div>
     <p class="muted" style="margin-bottom:10px">Ticket <b id="sid" style="color:#fff"></b></p>
     <p class="muted success-table-copy" style="margin:0 0 15px">Table <b id="stbl" style="color:#fff"></b> · Your ticket is on its way to the kitchen.</p>
     <div id="success-progress-host"></div>
@@ -2288,6 +2289,13 @@ html, body { max-width: 100%; overflow-x: hidden; }
       <div class="success-flow-step"><span>1</span><div><b id="success-flow-kitchen">Sent straight to kitchen</b><small id="success-flow-kitchen-copy">No waiter or kitchen approval needed.</small></div></div>
       <div class="success-flow-step"><span>2</span><div><b id="success-flow-table">One table, separate tickets</b><small id="success-flow-table-copy">Friends can order separately; this visit shares one bill.</small></div></div>
       <div class="success-flow-step"><span>3</span><div><b id="success-flow-bill">Bill after serving</b><small id="success-flow-bill-copy">Once all dishes are served and payment is recorded, the table becomes free.</small></div></div>
+    </div>
+    <div class="while-wait" style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:14px">
+      <b>While you wait</b>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button type="button" class="btn btn-soft" style="flex:1" onclick="openParty()">🎉 Party booking</button>
+        <button type="button" class="btn btn-soft" style="flex:1" onclick="openExploreFromSuccess()">🗺️ Places to visit</button>
+      </div>
     </div>
     <button type="button" class="btn btn-soft customer-alert-enable" style="margin-top:10px" onclick="enableCustomerOrderAlerts()">🔔 Alert options</button>
     <button type="button" class="btn btn-main" style="margin-top:12px" onclick="backMenu()">Order more</button>
@@ -2776,12 +2784,16 @@ function openExploreFromHome() {
   exploreReturnScreen = 'home';
   go('explore');
 }
+function openExploreFromSuccess() {
+  exploreReturnScreen = 'success';
+  go('explore');
+}
 function openExploreFromCustomer() {
   exploreReturnScreen = 'customer';
   go('explore');
 }
 function backFromExplore() {
-  var destination = exploreReturnScreen === 'customer' && table ? 'customer' : 'home';
+  var destination = exploreReturnScreen === 'success' ? 'success' : (exploreReturnScreen === 'customer' && table ? 'customer' : 'home');
   go(destination);
 }
 function setOpenPill() {
@@ -5675,7 +5687,7 @@ function drawWaiterOrders() {
     var st = String(o.status || 'NEW').toUpperCase();
     var kind = st === 'READY' ? 'ready' : (st === 'PREPARING' ? 'preparing' : st === 'SERVED' ? 'served' : 'new');
     var cleanNote = String(o.notes || '').replace(/^\[Waiter\]\s*/, '').trim();
-    return '<article class="waiter-order-card ' + kind + '"><div class="waiter-order-head"><b>#' + esc(o.orderNumber || o.id || '') + '</b><span class="waiter-order-status">' + window.mmI18n(st, ({NEW:'नवीन',PREPARING:'बनत आहे',COOKING:'बनत आहे',READY:'तयार',SERVED:'वाढले',CANCELLED:'रद्द',PAID:'पैसे भरले'})[st] || st) + '</span></div>' +
+    return '<article class="waiter-order-card ' + kind + '"><div class="waiter-order-head"><b>' + (o.token ? 'No. ' + esc(o.token) : '#' + esc(o.orderNumber || o.id || '')) + '</b><span class="waiter-order-status">' + window.mmI18n(st, ({NEW:'नवीन',PREPARING:'बनत आहे',COOKING:'बनत आहे',READY:'तयार',SERVED:'वाढले',CANCELLED:'रद्द',PAID:'पैसे भरले'})[st] || st) + '</span></div>' +
       '<div class="waiter-order-meta">' + (o.items || []).reduce(function (n, it) { return n + (Number(it.qty) || 1); }, 0) + ' ' + window.mmI18n('items','पदार्थ') + ' · ₹' + (Number(o.total) || 0) + (o.waiterCode || o.waiter_code ? ' · ' + window.mmI18n('Assigned','नेमले') + ': ' + esc(o.waiterCode || o.waiter_code) : '') + (o.createdAt ? ' · ' + mmAgo(o.createdAt) : '') + '</div>' +
       '<div class="waiter-order-items">' + (o.items || []).map(function (item) { return '<div>' + (Number(item.qty) || 1) + '× ' + esc(window.mmDishName(item.name || '')) + ' <small>🌶️ ' + esc(spiceLabel(item.spiceLevel || item.spice_level || 'normal')) + '</small></div>'; }).join('') +
       (cleanNote ? '<div class="waiter-order-note">Guest note: ' + esc(cleanNote) + '</div>' : '') + '</div>' +
@@ -5745,7 +5757,7 @@ function drawK() {
       }).join('') + '</div>';
     }
     return '<article class="kcard' + (hasNotes ? ' has-note' : '') + '" style="border-color:' + col + '">' +
-      '<div class="kitchen-ticket-head"><b>Table ' + esc(o.table || '—') + '</b><span class="kitchen-ticket-id">#' + esc(o.orderNumber || o.id || '') + '</span></div>' +
+      '<div class="kitchen-ticket-head"><b>Table ' + esc(o.table || '—') + '</b><span class="kitchen-ticket-id">' + (o.token ? 'No. ' + esc(o.token) + ' · ' : '') + '#' + esc(o.orderNumber || o.id || '') + '</span></div>' +
       (o.items || []).map(function(i){ return '<div class="kitchen-item-row"><span>' + (Number(i.qty) || 1) + '× ' + esc(i.name) + ' <small>🌶️ ' + esc(spiceLabel(i.spiceLevel || i.spice_level || 'normal')) + '</small></span></div>'; }).join('') +
       noteHtml +
       '<button type="button" class="kitchen-status-btn" style="--ticket-accent:' + col + '" onclick="setStatus(\'' + String(o.id || '').replace(/'/g, '') + '\',\'' + next + '\')">' + label + '</button></article>';
@@ -9008,6 +9020,62 @@ window.setWDietFilter = setWDietFilter;
       toast('✓ ' + (who === 'admin' ? 'Your' : who.charAt(0).toUpperCase() + who.slice(1)) + ' password changed. Tell them the new one.');
     } catch (e) { toast(e && e.message ? e.message : 'Could not change the password.'); }
   };
+})();
+</script>
+<script>
+/* Show the guest's daily number big on the waiting screen */
+(function () {
+  function upd() {
+    try {
+      var box = document.getElementById('my-token'); if (!box) return;
+      var o = (window.orders || []).find(function (x) { return x && x.id === window.lastPlacedOrderId; }) || (window.orders || [])[0];
+      if (o && o.token) { document.getElementById('my-token-n').textContent = o.token; box.hidden = false; } else box.hidden = true;
+    } catch (e) {}
+  }
+  setInterval(upd, 1200);
+})();
+</script>
+<style>
+.mm-guest #staff-open-btn,.mm-guest #staff-panel,.mm-guest #customer-change-table,.mm-guest .install-staff-btn,.mm-guest #home-install-caption{display:none!important}
+</style>
+<script>
+/* Guest table link: no staff or owner entry points anywhere */
+(function () {
+  try {
+    if (/[?&]table=/.test(location.search) && !/[?&]staff=/.test(location.search)) {
+      document.documentElement.classList.add('mm-guest');
+      var ol = window.openLogin;
+      window.openLogin = function (r) { if (document.documentElement.classList.contains('mm-guest') && !window.role) return; return ol && ol.apply(this, arguments); };
+      window.showStaffPanel = function () {};
+    }
+  } catch (e) {}
+})();
+</script>
+<script>
+/* Easy alerts: one big button for staff until notifications are on */
+(function () {
+  var dismissed = false;
+  function banner() {
+    var b = document.getElementById('mm-alert-banner');
+    if (!b) {
+      b = document.createElement('button'); b.id = 'mm-alert-banner'; b.type = 'button';
+      b.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9998;padding:14px;border:0;border-radius:14px;background:#f0a04b;color:#201208;font-size:16px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.4)';
+      b.textContent = '🔔 Tap here to turn ON alerts (new orders / ready food)';
+      b.onclick = async function () {
+        try { await window.MM_ENABLE_BROWSER_NOTIFICATIONS(); } catch (e) {}
+        if ('Notification' in window && Notification.permission !== 'default') b.remove();
+      };
+      document.body.appendChild(b);
+    }
+  }
+  setInterval(function () {
+    try {
+      var staff = ['admin', 'waiter', 'kitchen'].indexOf(String(window.role || '')) >= 0;
+      var need = staff && 'Notification' in window && Notification.permission === 'default' && typeof window.MM_ENABLE_BROWSER_NOTIFICATIONS === 'function';
+      var b = document.getElementById('mm-alert-banner');
+      if (need) banner(); else if (b) b.remove();
+    } catch (e) {}
+  }, 2500);
 })();
 </script>
 </body>

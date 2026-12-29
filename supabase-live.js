@@ -823,7 +823,7 @@
     if (['admin', 'waiter', 'kitchen'].indexOf(window.role) < 0) return;
     staffRefreshBusy = true;
     try {
-      var orderColumns = 'id,ticket_id,table_id,status,approval_status,notes,total,created_at,public_token,order_number,is_test_order,is_complimentary,complimentary_reason,cancel_reason,archived_at,updated_at';
+      var orderColumns = 'id,ticket_id,table_id,status,approval_status,notes,total,created_at,public_token,order_number,daily_token,is_test_order,is_complimentary,complimentary_reason,cancel_reason,archived_at,updated_at';
       async function fetchOrderRows(columns) {
         // Always fetch every active kitchen ticket even if more than 100 newer history rows exist.
         return await Promise.all([
@@ -902,6 +902,7 @@
           notes: row.notes || '',
           createdAt: row.created_at,
           orderNumber: row.order_number,
+          token: row.daily_token,
           is_test_order: !!row.is_test_order,
           is_complimentary: !!row.is_complimentary,
           complimentary_reason: row.complimentary_reason || '',
@@ -990,6 +991,7 @@
           approvalStatus: remoteApprovalStatus,
           notes: remote.notes || '',
           createdAt: remote.createdAt || (current && current.createdAt) || new Date().toISOString(),
+          token: remote.token || (current && current.token) || null,
           cancelUntil: current && current.cancelUntil,
           publicToken: saved.token,
           customerCancelConfirmed: customerCancelConfirmed
@@ -1494,6 +1496,7 @@
       notes: created.notes || '',
       createdAt: created.createdAt || new Date().toISOString(),
       orderNumber: created.orderNumber,
+      token: created.token,
       cancelUntil: Date.now() + (7 * 60 * 1000)
     };
   }
