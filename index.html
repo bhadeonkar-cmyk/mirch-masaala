@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="mm-version" content="2026-12-25-3">
+<meta name="mm-version" content="2026-12-29-1">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
@@ -2609,6 +2609,16 @@ html, body { max-width: 100%; overflow-x: hidden; }
   </div>
 </div>
 
+<div class="modal" id="owner-recheck-modal">
+  <div class="box">
+    <h3 class="gold center">Type your owner password</h3>
+    <p class="muted center" id="owner-recheck-why" style="font-size:12px">This is an important change.</p>
+    <input id="owner-recheck-pw" type="password" autocomplete="current-password" placeholder="Owner password">
+    <p id="owner-recheck-err" style="color:var(--warn);font-size:12px;min-height:16px;margin:6px 0"></p>
+    <button type="button" class="btn btn-main" id="owner-recheck-ok">Confirm</button>
+    <button type="button" class="btn btn-soft" style="margin-top:8px" id="owner-recheck-cancel">Cancel</button>
+  </div>
+</div>
 <div class="modal" id="admin-pay-log-modal">
   <div class="box">
     <h3 class="gold center">Record payment</h3>
@@ -4564,7 +4574,7 @@ async function drawAdminPayments() {
   else if (!remotePayments.length) html += '<p class="muted center">No confirmed shared payments yet.</p>';
   else html += remotePayments.map(function(p) {
     return '<div class="card" style="flex-direction:column"><b class="gold">₹' + Number(p.amount || 0).toFixed(2) + '</b> · ' + esc(String(p.method || '').toUpperCase()) +
-      '<div class="muted" style="font-size:12px">Table ' + esc(p.table_number || '-') + ' · Ticket ' + esc(p.ticket_id || '-') + ' · ' + new Date(p.created_at).toLocaleString() +
+      '<div class="muted" style="font-size:12px">Recorded by ' + ({admin:'Owner',waiter:'Waiter'}[p.recorded_by] || 'Staff') + ' · Table ' + esc(p.table_number || '-') + ' · Ticket ' + esc(p.ticket_id || '-') + ' · ' + new Date(p.created_at).toLocaleString() +
       (p.note ? ' · ' + esc(p.note) : '') + '</div></div>';
   }).join('');
   html += '<h3 class="gold" style="margin:16px 0 8px;font-size:14px">Customers (' + Object.keys(customers).length + ')</h3>';
@@ -5670,7 +5680,25 @@ function drawWaiterOrders() {
       '<div class="waiter-order-items">' + (o.items || []).map(function (item) { return '<div>' + (Number(item.qty) || 1) + '× ' + esc(window.mmDishName(item.name || '')) + ' <small>🌶️ ' + esc(spiceLabel(item.spiceLevel || item.spice_level || 'normal')) + '</small></div>'; }).join('') +
       (cleanNote ? '<div class="waiter-order-note">Guest note: ' + esc(cleanNote) + '</div>' : '') + '</div>' +
       (st === 'READY' ? '<button type="button" class="btn btn-ok waiter-serve-btn" onclick="setStatus(\'' + String(o.id || '').replace(/'/g, '') + '\',\'SERVED\')">' + window.mmI18n('Food served ✓','जेवण दिले ✓') + '</button>' : '') + '</article>';
-  }).join('') + '</div>';
+  }).join('') + '</div>' + waiterCashBar(currentTable);
+}
+function waiterCashBar(num) {
+  if (role !== 'waiter') return '';
+  var due = (orders || []).filter(function (o) {
+    var st = String(o.status || '').toUpperCase();
+    return String(o.table || '').padStart(2, '0') === num && !o.is_test_order && !o.archived_at && !o.is_complimentary && ['CANCELLED','PAID'].indexOf(st) < 0;
+  }).reduce(function (a, o) { return a + (Number(o.total) || 0); }, 0);
+  if (!(due > 0)) return '';
+  return '<div class="setup" style="margin-top:10px"><b>' + window.mmI18n('Guest paid cash?','पाहुण्याने रोख दिली?') + '</b><button type="button" class="btn btn-ok" style="margin-top:8px" onclick="waiterRecordCash(\'' + num + '\',' + due + ')">' + window.mmI18n('Cash received','रोख मिळाली') + ' ₹' + due.toFixed(0) + '</button></div>';
+}
+async function waiterRecordCash(num, amount) {
+  if (!confirm(window.mmI18n('Received ₹' + amount.toFixed(2) + ' cash from Table ' + num + '?', 'टेबल ' + num + ' कडून ₹' + amount.toFixed(2) + ' रोख मिळाली?'))) return;
+  try {
+    await window.MM_RECORD_TABLE_PAYMENT(num, amount, 'cash', 'Cash recorded by waiter');
+    toast(window.mmI18n('✓ Cash saved. Table frees after food is served.', '✓ रोख जतन झाली.'));
+    if (typeof window.MM_REFRESH_TABLE_VISITS === 'function') window.MM_REFRESH_TABLE_VISITS();
+    drawWaiterOrders();
+  } catch (e) { toast(e && e.message ? e.message : 'Could not save cash.'); }
 }
 
 /* Kitchen */
@@ -7822,6 +7850,10 @@ function drawSettings() {
     '<p class="muted" style="font-size:11px;margin-bottom:10px">Menu and order data sync from the shared database. UPI QR is shown when the guest requests a bill.</p>' +
     '<button type="button" class="btn btn-main" onclick="saveSettings()">Save settings</button>' +
     '<button type="button" class="btn btn-soft" style="margin-top:8px" onclick="showPayQR(null, null)">Preview payment QR</button>' +
+    '<h3 class="set-group "><span>Passwords</span><small>Only the owner can change these</small></h3>' +
+    '<div class="setup"><h3>My password (owner)</h3><input id="pw-owner" type="password" autocomplete="new-password" placeholder="New password (8 or more letters)"><button type="button" class="btn btn-main" style="margin-top:8px" onclick="ownerChangePassword(\'admin\')">Change my password</button></div>' +
+    '<div class="setup"><h3>Waiter password</h3><input id="pw-waiter" type="password" autocomplete="new-password" placeholder="New waiter password"><button type="button" class="btn btn-soft" style="margin-top:8px" onclick="ownerChangePassword(\'waiter\')">Set waiter password</button></div>' +
+    '<div class="setup"><h3>Kitchen password</h3><input id="pw-kitchen" type="password" autocomplete="new-password" placeholder="New kitchen password"><button type="button" class="btn btn-soft" style="margin-top:8px" onclick="ownerChangePassword(\'kitchen\')">Set kitchen password</button></div>' +
 '<h3 class="set-group "><span>Appearance</span><small>Display on this device</small></h3>' +
     '<div class="setup safe-zone"><h3>Display preferences</h3><p>Resets only the display choices saved on <b>this device</b>: language, dismissed tips and spice preferences. It does <b>not</b> change orders, tables, payments, users, notifications or any restaurant data.</p><button type="button" class="btn btn-soft" onclick="resetDisplayPreferences()">Reset display preferences</button></div>' +
     '<h3 class="set-group "><span>System</span><small>Backup and data health</small></h3>' +
@@ -8924,6 +8956,58 @@ window.setWDietFilter = setWDietFilter;
     } catch (e) {}
   }
   setInterval(update, 400);
+})();
+</script>
+<script>
+/* Owner password re-check before important changes */
+(function () {
+  var okUntil = 0, pending = null;
+  function el(id) { return document.getElementById(id); }
+  window.mmAskOwnerPassword = function (why) {
+    if (Date.now() < okUntil) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var m = el('owner-recheck-modal'); el('owner-recheck-pw').value = ''; el('owner-recheck-err').textContent = '';
+      el('owner-recheck-why').textContent = why || 'This is an important change.';
+      m.classList.add('on'); setTimeout(function () { el('owner-recheck-pw').focus(); }, 50);
+      function done(v) { m.classList.remove('on'); el('owner-recheck-ok').onclick = null; el('owner-recheck-cancel').onclick = null; resolve(v); }
+      async function go() {
+        var b = el('owner-recheck-ok'); b.disabled = true;
+        try { await window.MM_REAUTH_OWNER(el('owner-recheck-pw').value); okUntil = Date.now() + 120000; done(true); }
+        catch (e) { el('owner-recheck-err').textContent = e && e.message ? e.message : 'Wrong password'; }
+        b.disabled = false;
+      }
+      el('owner-recheck-ok').onclick = go;
+      el('owner-recheck-pw').onkeydown = function (ev) { if (ev.key === 'Enter') go(); };
+      el('owner-recheck-cancel').onclick = function () { done(false); };
+    });
+  };
+  function guard(name, why, needs) {
+    var orig = window[name]; if (typeof orig !== 'function') return;
+    window[name] = async function () {
+      var args = arguments;
+      if (role === 'admin' && (!needs || needs.apply(null, args))) { if (!(await window.mmAskOwnerPassword(why))) return; }
+      return orig.apply(this, args);
+    };
+  }
+  function upiChanged() {
+    var v = function (id) { var e = el(id); return e ? e.value.trim() : ''; };
+    return v('set-upi') !== (SETTINGS.upiId || '') || v('set-upiname') !== (SETTINGS.upiName || '') || v('set-phonepe') !== (SETTINGS.phonepeUpi || '');
+  }
+  guard('saveItemPrice', 'Changing a price');
+  guard('saveSettings', 'Changing the UPI / payment details', upiChanged);
+  guard('ownerFreeTable', 'Giving a free treat', function (treat) { return !!treat; });
+  guard('executeOwnerReset', 'Erasing business data');
+  window.ownerChangePassword = async function (who) {
+    var input = el(who === 'admin' ? 'pw-owner' : 'pw-' + who);
+    var pw = input ? input.value : '';
+    if (pw.length < 8) { toast('Password must be 8 or more letters or numbers.'); if (input) input.focus(); return; }
+    if (!(await window.mmAskOwnerPassword('Changing the ' + (who === 'admin' ? 'owner' : who) + ' password'))) return;
+    try {
+      await window.MM_SET_STAFF_PASSWORD(who, pw);
+      input.value = '';
+      toast('✓ ' + (who === 'admin' ? 'Your' : who.charAt(0).toUpperCase() + who.slice(1)) + ' password changed. Tell them the new one.');
+    } catch (e) { toast(e && e.message ? e.message : 'Could not change the password.'); }
+  };
 })();
 </script>
 </body>

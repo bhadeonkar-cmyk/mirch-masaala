@@ -1803,8 +1803,8 @@
 
   async function recordVisitPayment(visitId, amount, method, note) {
     if (!client || !window.MM_SUPABASE_ENABLED) throw new Error('The shared database is not connected.');
-    if (String(window.role || '') !== 'admin') {
-      throw new Error('Only the Owner/Counter using the Admin login can confirm and record payment. Please direct the guest to the counter.');
+    if (['admin', 'waiter'].indexOf(String(window.role || '')) < 0) {
+      throw new Error('Only staff can record payment.');
     }
     var payMethod = String(method || 'other');
     var payNote = String(note || '').slice(0, 500);
@@ -1836,8 +1836,8 @@
 
   async function recordTablePayment(tableNumber, amount, method, note) {
     if (!client || !window.MM_SUPABASE_ENABLED) throw new Error('The shared database is not connected.');
-    if (String(window.role || '') !== 'admin') {
-      throw new Error('Only the Owner/Counter using the Admin login can confirm and record payment.');
+    if (['admin', 'waiter'].indexOf(String(window.role || '')) < 0) {
+      throw new Error('Only staff can record payment.');
     }
     var payMethod = String(method || 'other');
     var payNote = String(note || '').slice(0, 500);
@@ -1888,13 +1888,25 @@
 
   async function loadAdminPayments() {
     assertOwner();
-    var result = await client.from('order_payments')
-      .select('id,ticket_id,table_number,amount,method,note,created_at')
-      .eq('restaurant_id', RESTAURANT_ID)
-      .order('created_at', { ascending: false })
-      .limit(100);
+    var result = await client.rpc('mm_admin_payment_log');
     if (result.error) throw new Error(result.error.message || 'Could not load the shared payment log.');
     return result.data || [];
+  }
+
+  async function reauthOwner(password) {
+    assertOwner();
+    var u = await client.auth.getUser();
+    var email = u && u.data && u.data.user && u.data.user.email;
+    if (!email) throw new Error('Please sign in again.');
+    var r = await client.auth.signInWithPassword({ email: email, password: String(password || '') });
+    if (r.error) throw new Error('That password is not right.');
+    return true;
+  }
+  async function setStaffPassword(roleName, newPassword) {
+    assertOwner();
+    var r = await client.rpc('mm_admin_set_staff_password', { p_role: roleName, p_new_password: String(newPassword || '') });
+    if (r.error) throw new Error(r.error.message || 'Could not change the password.');
+    return r.data;
   }
 
 
@@ -2784,6 +2796,8 @@
     window.MM_ADMIN_RESET_APP = resetOwnerBusinessData;
     window.MM_ADMIN_GET_ORDER_DETAILS = getAdminOrderDetails;
     window.MM_LOAD_ADMIN_PAYMENTS = loadAdminPayments;
+    window.MM_REAUTH_OWNER = reauthOwner;
+    window.MM_SET_STAFF_PASSWORD = setStaffPassword;
     window.MM_REFRESH_STAFF_ORDERS = refreshStaffOrders;
     window.MM_ADMIN_REVIEW_CUSTOMER_ORDER = reviewCustomerOrder;
     window.wSend = sendWaiterOrder;
