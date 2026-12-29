@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mirch Masaala · Order Board</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#120b08;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{text-align:center;padding:2vh 0 1vh;font-size:3.2vh;letter-spacing:.2em;color:#f0a04b;font-weight:700}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:2vw;padding:1vh 2vw 2vh;height:calc(100% - 9vh)}
+.col{border-radius:2vh;padding:2vh;overflow:hidden;display:flex;flex-direction:column}
+.prep{background:#2a1a10;border:.4vh solid #f0a04b}.ready{background:#0f2a1c;border:.4vh solid #3ecf8e}
+h2{margin:0 0 2vh;text-align:center;font-size:5vh}.prep h2{color:#f0a04b}.ready h2{color:#3ecf8e}
+.tokens{display:flex;flex-wrap:wrap;gap:1.6vh;justify-content:center;align-content:flex-start;overflow:hidden}
+.t{min-width:14vh;text-align:center;font-size:11vh;font-weight:800;line-height:1.1;padding:.6vh 2vh;border-radius:2vh;background:rgba(255,255,255,.08)}
+.ready .t{background:#3ecf8e;color:#06210f;animation:pop 1.2s ease-in-out infinite alternate}
+@keyframes pop{to{transform:scale(1.06)}}
+.empty{opacity:.35;font-size:4vh;text-align:center;margin-top:6vh}
+@media (max-width:700px){.t{font-size:9vw;min-width:18vw}h2{font-size:6vw}header{font-size:5vw}}
+</style></head><body>
+<header>MIRCH MASAALA</header>
+<div class="cols">
+  <section class="col prep"><h2>Preparing</h2><div class="tokens" id="prep"></div></section>
+  <section class="col ready"><h2>Ready</h2><div class="tokens" id="ready"></div></section>
+</div>
+<script src="env-config.js"></script>
+<script>
+(function () {
+  var cfg = (window.MM_ENV_CONFIG && window.MM_ENV_CONFIG.environments && window.MM_ENV_CONFIG.environments.production) || {};
+  var URL_ = cfg.supabaseUrl, KEY = cfg.publishableKey;
+  function draw(id, list) {
+    var host = document.getElementById(id);
+    host.innerHTML = list.length ? list.map(function (n) { return '<div class="t">' + n + '</div>'; }).join('') : '<div class="empty">—</div>';
+  }
+  async function tick() {
+    try {
+      var r = await fetch(URL_ + '/rest/v1/rpc/mm_public_order_board', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: '{}' });
+      if (!r.ok) throw new Error(r.status);
+      var rows = await r.json(), prep = [], ready = [];
+      rows.forEach(function (x) {
+        if (x.token == null) return;
+        (String(x.status).toUpperCase() === 'READY' ? ready : prep).push(x.token);
+      });
+      draw('prep', prep); draw('ready', ready);
+    } catch (e) { /* keep the last picture on screen */ }
+  }
+  tick(); setInterval(tick, 4000);
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
+})();
+</script></body></html>
